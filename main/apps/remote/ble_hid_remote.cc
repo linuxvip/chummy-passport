@@ -63,8 +63,9 @@ std::atomic<bool> s_stopping{false};
 
 uint16_t s_conn_handle = BLE_HS_CONN_HANDLE_NONE;
 bool s_host_started = false;
-bool s_keyboard_subscribed = false;
-bool s_consumer_subscribed = false;
+std::atomic<bool> s_keyboard_subscribed{false};
+std::atomic<bool> s_consumer_subscribed{false};
+bool s_peer_name_requested = false;
 
 QueueHandle_t s_queue = nullptr;
 TaskHandle_t s_task = nullptr;
@@ -84,8 +85,11 @@ ble_uuid16_t s_control_point_uuid = BLE_UUID16_INIT(0x2A4C);
 ble_uuid16_t s_report_uuid = BLE_UUID16_INIT(0x2A4D);
 ble_uuid16_t s_protocol_mode_uuid = BLE_UUID16_INIT(0x2A4E);
 ble_uuid16_t s_report_reference_uuid = BLE_UUID16_INIT(0x2908);
+ble_uuid16_t s_device_name_uuid = BLE_UUID16_INIT(0x2A00);
 ble_hs_adv_fields s_adv_fields{};
 int64_t s_last_action_us = 0;
+char s_peer_name[33]{};
+std::atomic<bool> s_peer_name_ready{false};
 
 constexpr uint8_t kHidInfo[] = {
     0x11, 0x01,  // HID 1.11
@@ -272,6 +276,42 @@ void adv_init() {
     s_adv_fields.uuids16_is_complete = 1;
 }
 
+int peer_name_read(uint16_t, const ble_gatt_error *error, ble_gatt_attr *attr, void *) {
+    if (error->status == 0 && attr && attr->om) {
+        const uint16_t available = OS_MBUF_PKTLEN(attr->om);
+        const uint16_t length = available < sizeof(s_peer_name) - 1
+            ? available : sizeof(s_peer_name) - 1;
+        if (length &&
+            ble_hs_mbuf_to_flat(attr->om, s_peer_name, length, nullptr) == 0) {
+            for (uint16_t i = 0; i < length; ++i) {
+                if (s_peer_name[i] == '\r' || s_peer_name[i] == '\n' ||
+                    static_cast<unsigned char>(s_peer_name[i]) < 0x20)
+                    s_peer_name[i] = ' ';
+            }
+            s_peer_name[length] = '\0';
+            s_peer_name_ready.store(true, std::memory_order_release);
+            ESP_LOGI(kTag, "Peer name: %s", s_peer_name);
+            return 0;
+        }
+    }
+    if (error && error->status != BLE_HS_EDONE)
+        ESP_LOGI(kTag, "Peer name unavailable: %d", error->status);
+    return 0;
+}
+
+void request_peer_name() {
+    if (s_peer_name_ready.load(std::memory_order_acquire) ||
+        s_peer_name_requested || s_conn_handle == BLE_HS_CONN_HANDLE_NONE)
+        return;
+    s_peer_name_requested = true;
+    const int rc = ble_gattc_read_by_uuid(
+        s_conn_handle, 1, 0xffff, &s_device_name_uuid.u, peer_name_read, nullptr);
+    if (rc != 0) {
+        s_peer_name_requested = false;
+        ESP_LOGI(kTag, "Peer name read not started: %d", rc);
+    }
+}
+
 int gap_event(ble_gap_event *event, void *arg);
 
 esp_err_t start_advertising() {
@@ -320,8 +360,11 @@ int gap_event(ble_gap_event *event, void *) {
         case BLE_GAP_EVENT_DISCONNECT:
             s_conn_handle = BLE_HS_CONN_HANDLE_NONE;
             s_connected.store(false, std::memory_order_release);
-            s_keyboard_subscribed = false;
-            s_consumer_subscribed = false;
+            s_keyboard_subscribed.store(false, std::memory_order_release);
+            s_consumer_subscribed.store(false, std::memory_order_release);
+            s_peer_name_requested = false;
+            s_peer_name_ready.store(false, std::memory_order_release);
+            s_peer_name[0] = '\0';
             s_advertising.store(false, std::memory_order_release);
             s_state.store(BleState::Advertising, std::memory_order_release);
             start_advertising();
@@ -340,10 +383,18 @@ int gap_event(ble_gap_event *event, void *) {
             return 0;
 
         case BLE_GAP_EVENT_SUBSCRIBE:
+            ESP_LOGI(kTag, "Report subscription: handle=%u notify=%u indicate=%u",
+                     event->subscribe.attr_handle, event->subscribe.cur_notify,
+                     event->subscribe.cur_indicate);
             if (event->subscribe.attr_handle == s_keyboard_report_handle)
-                s_keyboard_subscribed = event->subscribe.cur_notify != 0;
+                s_keyboard_subscribed.store(
+                    event->subscribe.cur_notify != 0, std::memory_order_release);
             if (event->subscribe.attr_handle == s_consumer_report_handle)
-                s_consumer_subscribed = event->subscribe.cur_notify != 0;
+                s_consumer_subscribed.store(
+                    event->subscribe.cur_notify != 0, std::memory_order_release);
+            if (s_keyboard_subscribed.load(std::memory_order_acquire) ||
+                s_consumer_subscribed.load(std::memory_order_acquire))
+                request_peer_name();
             return 0;
 
         case BLE_GAP_EVENT_PASSKEY_ACTION: {
@@ -389,6 +440,8 @@ void host_task(void *) {
 
 void host_on_sync() {
     ESP_LOGI(kTag, "NimBLE host synchronized");
+    ESP_LOGI(kTag, "HID report handles: keyboard=%u consumer=%u",
+             s_keyboard_report_handle, s_consumer_report_handle);
     if (ble_hs_id_set_rnd(s_random_addr) != 0 ||
         ble_hs_id_infer_auto(0, &s_own_addr_type) != 0) {
         ESP_LOGE(kTag, "Unable to configure random BLE address");
@@ -404,8 +457,11 @@ esp_err_t init_ble() {
     s_connected.store(false, std::memory_order_release);
     s_advertising.store(false, std::memory_order_release);
     s_stopping.store(false, std::memory_order_release);
-    s_keyboard_subscribed = false;
-    s_consumer_subscribed = false;
+    s_keyboard_subscribed.store(false, std::memory_order_release);
+    s_consumer_subscribed.store(false, std::memory_order_release);
+    s_peer_name_requested = false;
+    s_peer_name_ready.store(false, std::memory_order_release);
+    s_peer_name[0] = '\0';
     s_host_started = false;
 
     uint8_t mac[6]{};
@@ -465,8 +521,8 @@ void deinit_ble() {
     s_stopping.store(true, std::memory_order_release);
     s_connected.store(false, std::memory_order_release);
     s_advertising.store(false, std::memory_order_release);
-    s_keyboard_subscribed = false;
-    s_consumer_subscribed = false;
+    s_keyboard_subscribed.store(false, std::memory_order_release);
+    s_consumer_subscribed.store(false, std::memory_order_release);
     if (s_conn_handle != BLE_HS_CONN_HANDLE_NONE) {
         ble_gap_terminate(s_conn_handle, BLE_ERR_REM_USER_CONN_TERM);
         s_conn_handle = BLE_HS_CONN_HANDLE_NONE;
@@ -508,26 +564,39 @@ void send_action(Action action) {
 
     int result;
     const Mode mode = s_mode.load(std::memory_order_acquire);
-    if (mode != Mode::Presentation) {
+    const ReportPath path = report_path(
+        mode, action, s_keyboard_subscribed.load(std::memory_order_acquire),
+        s_consumer_subscribed.load(std::memory_order_acquire));
+    if (path == ReportPath::Consumer) {
         const ConsumerReport pressed = consumer_report(mode, action);
         const ConsumerReport released{};
         std::memcpy(s_consumer_value, &pressed, sizeof(pressed));
         result = notify_report(s_consumer_report_handle, s_consumer_value,
-                               sizeof(s_consumer_value), s_consumer_subscribed);
+                               sizeof(s_consumer_value),
+                               s_consumer_subscribed.load(std::memory_order_acquire));
         if (result == 0) vTaskDelay(pdMS_TO_TICKS(kKeyHoldMs));
         std::memcpy(s_consumer_value, &released, sizeof(released));
         notify_report(s_consumer_report_handle, s_consumer_value,
-                      sizeof(s_consumer_value), s_consumer_subscribed);
-    } else {
-        const KeyboardReport pressed = keyboard_report(mode, action);
+                      sizeof(s_consumer_value),
+                      s_consumer_subscribed.load(std::memory_order_acquire));
+    } else if (path == ReportPath::KeyboardAction ||
+               path == ReportPath::KeyboardMedia) {
+        const uint8_t key = path == ReportPath::KeyboardAction
+            ? keyboard_usage(mode, action) : keyboard_media_usage(action);
+        const KeyboardReport pressed{0, 0, {key, 0, 0, 0, 0, 0}};
         const KeyboardReport released{};
         std::memcpy(s_keyboard_value, &pressed, sizeof(pressed));
         result = notify_report(s_keyboard_report_handle, s_keyboard_value,
-                               sizeof(s_keyboard_value), s_keyboard_subscribed);
+                               sizeof(s_keyboard_value),
+                               s_keyboard_subscribed.load(std::memory_order_acquire));
         if (result == 0) vTaskDelay(pdMS_TO_TICKS(kKeyHoldMs));
         std::memcpy(s_keyboard_value, &released, sizeof(released));
         notify_report(s_keyboard_report_handle, s_keyboard_value,
-                      sizeof(s_keyboard_value), s_keyboard_subscribed);
+                      sizeof(s_keyboard_value),
+                      s_keyboard_subscribed.load(std::memory_order_acquire));
+    } else {
+        s_last_action_us = esp_timer_get_time();
+        return;
     }
     s_last_action_us = esp_timer_get_time();
     if (result != 0) ESP_LOGW(kTag, "HID notify failed: %d", result);
@@ -597,7 +666,8 @@ void ble_set_mode(Mode mode) {
 }
 
 bool ble_send(Action action) {
-    if (!s_connected.load(std::memory_order_acquire) || action == Action::None)
+    if (!ble_control_ready(s_mode.load(std::memory_order_acquire)) ||
+        action == Action::None)
         return false;
     return enqueue({CommandType::Action, action});
 }
@@ -614,12 +684,24 @@ bool ble_connected() {
     return s_connected.load(std::memory_order_acquire);
 }
 
+bool ble_control_ready(Mode mode) {
+    if (!s_connected.load(std::memory_order_acquire)) return false;
+    if (mode == Mode::Presentation)
+        return s_keyboard_subscribed.load(std::memory_order_acquire);
+    return s_keyboard_subscribed.load(std::memory_order_acquire) ||
+           s_consumer_subscribed.load(std::memory_order_acquire);
+}
+
 uint32_t ble_passkey() {
     return s_passkey.load(std::memory_order_acquire);
 }
 
 const char *ble_device_name() {
     return s_device_name;
+}
+
+const char *ble_peer_name() {
+    return s_peer_name_ready.load(std::memory_order_acquire) ? s_peer_name : nullptr;
 }
 
 }  // namespace remote

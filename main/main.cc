@@ -133,12 +133,18 @@ static void button_task(void *arg) {
     uint8_t power_stage = 0;
     uint16_t last_mv = 0;
     OkGesture ok_gesture;
+    DoubleClickGesture remote_gesture(0xff);
     const auto emit = [](uint8_t button, app_btn_event_t event, uint16_t mv) {
         key_post({button, event, mv});
     };
     const auto gesture_post = [&](const KeyMessage &msg) {
-        ok_gesture.event(msg.button, msg.event, msg.mv, esp_timer_get_time(),
-                         app_registry_get_active(), emit);
+        const passport_app_id_t active = app_registry_get_active();
+        if (active == APP_ID_REMOTE)
+            remote_gesture.event(msg.button, msg.event, msg.mv,
+                                 esp_timer_get_time(), active, emit);
+        else
+            ok_gesture.event(msg.button, msg.event, msg.mv,
+                             esp_timer_get_time(), active, emit);
     };
 
     // A key still held from the power-on gesture is not input.
@@ -223,7 +229,9 @@ static void button_task(void *arg) {
             long_sent = true;
         }
 
-        ok_gesture.poll(esp_timer_get_time(), app_registry_get_active(), emit);
+        const passport_app_id_t active = app_registry_get_active();
+        ok_gesture.poll(esp_timer_get_time(), active, emit);
+        remote_gesture.poll(esp_timer_get_time(), active, emit);
 
         // Keep short taps detectable while the panel is off: three 50 ms
         // samples would otherwise miss a normal 80-100 ms waking press.
@@ -285,6 +293,7 @@ static void handle_serial_command(int c) {
     if (c == 'R') { app_registry_switch_to(APP_ID_REMINDERS); return; }
     if (c == 'N') { app_registry_switch_to(APP_ID_NETEASE); return; }
     if (c == 'V') { app_registry_switch_to(APP_ID_LIUYAO); return; }
+    if (c == 'M') { app_registry_switch_to(APP_ID_REMOTE); return; }
     // Diagnostic equivalent of the resolved physical double-click. It uses
     // the same wake/lifecycle/one-shot conversation path, not a direct mic call.
     if (c == 'x') { app_registry_dispatch_key(BSP_BTN_OK, BTN_EVT_DOUBLE, 600); return; }
@@ -309,6 +318,18 @@ static void handle_serial_command(int c) {
         // 没有串口映射就无法脱离真机按键验证。
         ESP_LOGI(TAG, "[SerialCmd] LONG DOWN (-) button triggered");
         KeyMessage msg = {.button = BSP_BTN_DOWN, .event = BTN_EVT_LONG, .mv = 1060};
+        app_registry_dispatch_key(msg.button, msg.event, msg.mv);
+    } else if (c == 'j' || c == 'J') {
+        ESP_LOGI(TAG, "[SerialCmd] LONG UP (+) button triggered");
+        KeyMessage msg = {.button = BSP_BTN_UP, .event = BTN_EVT_LONG, .mv = 15};
+        app_registry_dispatch_key(msg.button, msg.event, msg.mv);
+    } else if (c == 'q' || c == 'Q') {
+        ESP_LOGI(TAG, "[SerialCmd] DOUBLE UP (+) button triggered");
+        KeyMessage msg = {.button = BSP_BTN_UP, .event = BTN_EVT_DOUBLE, .mv = 15};
+        app_registry_dispatch_key(msg.button, msg.event, msg.mv);
+    } else if (c == 'w' || c == 'W') {
+        ESP_LOGI(TAG, "[SerialCmd] DOUBLE DOWN (-) button triggered");
+        KeyMessage msg = {.button = BSP_BTN_DOWN, .event = BTN_EVT_DOUBLE, .mv = 1060};
         app_registry_dispatch_key(msg.button, msg.event, msg.mv);
     } else if (c == '[' || c == ']') {
         // Diagnostic PTT pair: same event queue and handler as the physical UP key.

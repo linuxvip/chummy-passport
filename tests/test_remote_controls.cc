@@ -15,6 +15,10 @@ int main() {
         assert(action_for(button, BTN_EVT_LONG_UP) == Action::None);
         assert(action_for(button, BTN_EVT_RELEASE) == Action::None);
     }
+    assert(volume_action_for(BSP_BTN_UP, BTN_EVT_LONG) == Action::VolumeUp);
+    assert(volume_action_for(BSP_BTN_DOWN, BTN_EVT_LONG) == Action::VolumeDown);
+    assert(volume_action_for(BSP_BTN_OK, BTN_EVT_LONG) == Action::None);
+    assert(volume_action_for(BSP_BTN_UP, BTN_EVT_CLICK) == Action::None);
 
     const KeyboardReport previous =
         keyboard_report(Mode::Presentation, Action::Previous);
@@ -27,6 +31,12 @@ int main() {
     assert(next.keys[0] == kKeyPageDown);
     assert(toggle.keys[0] == kKeyF5);
     assert(keyboard_report(Mode::Video, Action::Toggle).keys[0] == 0);
+    assert(keyboard_media_usage(Action::Previous) == kKeyPreviousTrack);
+    assert(keyboard_media_usage(Action::Next) == kKeyNextTrack);
+    assert(keyboard_media_usage(Action::Toggle) == kKeyPlayPause);
+    assert(keyboard_media_usage(Action::VolumeUp) == kKeyVolumeUp);
+    assert(keyboard_media_usage(Action::VolumeDown) == kKeyVolumeDown);
+    assert(keyboard_media_usage(Action::None) == 0);
     for (size_t i = 1; i < 6; ++i) {
         assert(previous.keys[i] == 0 && next.keys[i] == 0 && toggle.keys[i] == 0);
     }
@@ -40,7 +50,27 @@ int main() {
            kConsumerVolumeUp);
     assert(consumer_report(Mode::Camera, Action::Previous).usage == 0);
     assert(consumer_report(Mode::Presentation, Action::Toggle).usage == 0);
+    assert(consumer_report(Mode::Presentation, Action::VolumeUp).usage ==
+           kConsumerVolumeUp);
+    assert(consumer_report(Mode::Presentation, Action::VolumeDown).usage ==
+           kConsumerVolumeDown);
     assert(consumer_report(Mode::Video, Action::None).usage == 0);
+    assert(report_path(Mode::Video, Action::Next, false, true) ==
+           ReportPath::Consumer);
+    assert(report_path(Mode::Video, Action::Next, true, false) ==
+           ReportPath::KeyboardMedia);
+    assert(report_path(Mode::Video, Action::Next, true, true) ==
+           ReportPath::Consumer);
+    assert(report_path(Mode::Presentation, Action::Next, true, true) ==
+           ReportPath::KeyboardAction);
+    assert(report_path(Mode::Presentation, Action::Next, false, true) ==
+           ReportPath::None);
+    assert(report_path(Mode::Presentation, Action::VolumeUp, true, false) ==
+           ReportPath::KeyboardMedia);
+    assert(report_path(Mode::Presentation, Action::VolumeDown, true, true) ==
+           ReportPath::Consumer);
+    assert(report_path(Mode::Video, Action::None, true, true) ==
+           ReportPath::None);
 
     for (uint8_t value = 0; value < 4; ++value) assert(is_mode(value));
     assert(!is_mode(4));

@@ -18,6 +18,15 @@ enum class Action : uint8_t {
     Previous,
     Next,
     Toggle,
+    VolumeDown,
+    VolumeUp,
+};
+
+enum class ReportPath : uint8_t {
+    None,
+    KeyboardAction,
+    KeyboardMedia,
+    Consumer,
 };
 
 struct KeyboardReport {
@@ -35,10 +44,16 @@ constexpr uint8_t kConsumerReportId = 3;
 constexpr uint8_t kKeyPageUp = 0x4B;
 constexpr uint8_t kKeyPageDown = 0x4E;
 constexpr uint8_t kKeyF5 = 0x3E;
+constexpr uint8_t kKeyVolumeUp = 0x80;
+constexpr uint8_t kKeyVolumeDown = 0x81;
+constexpr uint8_t kKeyNextTrack = 0xB5;
+constexpr uint8_t kKeyPreviousTrack = 0xB6;
+constexpr uint8_t kKeyPlayPause = 0xCD;
 constexpr uint16_t kConsumerPrevious = 0x00B6;
 constexpr uint16_t kConsumerNext = 0x00B5;
 constexpr uint16_t kConsumerPlayPause = 0x00CD;
 constexpr uint16_t kConsumerVolumeUp = 0x00E9;
+constexpr uint16_t kConsumerVolumeDown = 0x00EA;
 
 constexpr Action action_for(uint8_t button, app_btn_event_t event) {
     if (event != BTN_EVT_CLICK) return Action::None;
@@ -48,13 +63,23 @@ constexpr Action action_for(uint8_t button, app_btn_event_t event) {
     return Action::None;
 }
 
+constexpr Action volume_action_for(uint8_t button, app_btn_event_t event) {
+    if (event != BTN_EVT_LONG) return Action::None;
+    if (button == BSP_BTN_UP) return Action::VolumeUp;
+    if (button == BSP_BTN_DOWN) return Action::VolumeDown;
+    return Action::None;
+}
+
 constexpr uint8_t keyboard_usage(Mode mode, Action action) {
     if (mode == Mode::Presentation) {
         switch (action) {
             case Action::Previous: return kKeyPageUp;
             case Action::Next: return kKeyPageDown;
             case Action::Toggle: return kKeyF5;
-            case Action::None: return 0;
+            case Action::None:
+            case Action::VolumeDown:
+            case Action::VolumeUp:
+                return 0;
         }
     }
     return 0;
@@ -69,7 +94,34 @@ constexpr KeyboardReport keyboard_report(Mode mode, Action action) {
     };
 }
 
+constexpr uint8_t keyboard_media_usage(Action action) {
+    switch (action) {
+        case Action::Previous: return kKeyPreviousTrack;
+        case Action::Next: return kKeyNextTrack;
+        case Action::Toggle: return kKeyPlayPause;
+        case Action::VolumeUp: return kKeyVolumeUp;
+        case Action::VolumeDown: return kKeyVolumeDown;
+        case Action::None: return 0;
+    }
+    return 0;
+}
+
+constexpr ReportPath report_path(Mode mode, Action action,
+                                 bool keyboard_subscribed,
+                                 bool consumer_subscribed) {
+    if (action == Action::None) return ReportPath::None;
+    const bool volume =
+        action == Action::VolumeUp || action == Action::VolumeDown;
+    if (mode == Mode::Presentation && !volume)
+        return keyboard_subscribed ? ReportPath::KeyboardAction : ReportPath::None;
+    if (consumer_subscribed) return ReportPath::Consumer;
+    if (keyboard_subscribed) return ReportPath::KeyboardMedia;
+    return ReportPath::None;
+}
+
 constexpr uint16_t consumer_usage(Mode mode, Action action) {
+    if (action == Action::VolumeUp) return kConsumerVolumeUp;
+    if (action == Action::VolumeDown) return kConsumerVolumeDown;
     if (mode == Mode::Camera)
         return action == Action::Toggle ? kConsumerVolumeUp : 0;
     if (mode == Mode::Video || mode == Mode::Music) {
@@ -77,7 +129,10 @@ constexpr uint16_t consumer_usage(Mode mode, Action action) {
             case Action::Previous: return kConsumerPrevious;
             case Action::Next: return kConsumerNext;
             case Action::Toggle: return kConsumerPlayPause;
-            case Action::None: return 0;
+            case Action::None:
+            case Action::VolumeDown:
+            case Action::VolumeUp:
+                return 0;
         }
     }
     return 0;

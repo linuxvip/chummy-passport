@@ -23,12 +23,13 @@ static int voltage;
 static bool screen_on;
 static std::vector<KeyMessage> messages;
 static std::vector<unsigned> emitted_at;
+static passport_app_id_t active_app = APP_ID_HOME;
 struct Done {};
 #define pdMS_TO_TICKS(n) (n)
 #define ESP_LOGI(...) ((void)0)
 static unsigned xTaskGetTickCount() { return now; }
 static int64_t esp_timer_get_time() { return int64_t(now)*1000; }
-static passport_app_id_t app_registry_get_active() { return APP_ID_HOME; }
+static passport_app_id_t app_registry_get_active() { return active_app; }
 static void vTaskDelay(unsigned delay) { now += delay; if (now >= finish_at) throw Done{}; }
 static int bsp_button_read_mv() { return (now >= tap_start && now < tap_end) ||
     (second_start && now >= second_start && now < second_end) ? voltage : 2900; }
@@ -70,13 +71,31 @@ int main() {
         assert(messages[0].event==BTN_EVT_PRESS&&messages[1].event==BTN_EVT_PRESS);
         assert(messages[2].event==BTN_EVT_DOUBLE);
     }
+    // BLE toolbox enables double-click resolution for UP/DOWN. A single tap
+    // waits for the double-click window, while two taps emit one DOUBLE.
+    active_app=APP_ID_REMOTE;
+    for(int button:{BSP_BTN_UP,BSP_BTN_DOWN})for(unsigned phase=0;phase<20;++phase)for(unsigned gap:{80u,120u,160u}){
+        now=0;tap_start=1+phase;tap_end=tap_start+80;
+        second_start=tap_end+gap;second_end=second_start+80;messages.clear();emitted_at.clear();
+        voltage=button==BSP_BTN_UP?5:302;
+        try{button_task(nullptr);}catch(Done&){}
+        assert(messages.size()==3);
+        assert(messages[0].event==BTN_EVT_PRESS&&messages[1].event==BTN_EVT_PRESS);
+        assert(messages[2].event==BTN_EVT_DOUBLE&&messages[2].button==button);
+    }
+    now=0;tap_start=1;tap_end=81;second_start=second_end=0;messages.clear();emitted_at.clear();voltage=5;
+    try{button_task(nullptr);}catch(Done&){}
+    assert(messages.size()==3&&messages[1].event==BTN_EVT_CLICK);
+    assert(emitted_at[1]-tap_end>=220&&emitted_at[1]-tap_end<240);
+    active_app=APP_ID_HOME;
     // Two taps outside the double window retain two ordinary clicks.
     now=0;tap_start=1;tap_end=81;second_start=481;second_end=561;messages.clear();
     try{button_task(nullptr);}catch(Done&){}
     assert(messages.size()==6&&messages[1].event==BTN_EVT_CLICK&&messages[4].event==BTN_EVT_CLICK);
     // A short tap followed by a long hold must not click/open anything before
     // Back or the existing 2 s / 5 s power gestures.
-    now=0;tap_start=1;tap_end=81;second_start=181;second_end=5500;finish_at=6000;messages.clear();
+    now=0;tap_start=1;tap_end=81;second_start=181;second_end=5500;finish_at=6000;
+    messages.clear();voltage=603;
     try{button_task(nullptr);}catch(Done&){}
     unsigned long_count=0,power_count=0;
     for(const auto &m:messages){

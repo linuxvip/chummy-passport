@@ -4,9 +4,12 @@
 #include "bsp_battery.h"
 #include "bsp_display.h"
 #include "launcher/app_registry.h"
+#include "ssid_text.h"
 #include "ui_pixel.h"
+#include "wifi_manager.h"
 
 #include <cstdio>
+#include <string>
 
 #include "esp_timer.h"
 #include "lvgl.h"
@@ -22,11 +25,11 @@ lv_obj_t *s_screen;
 lv_obj_t *s_status_dot;
 lv_obj_t *s_state;
 lv_obj_t *s_device;
+lv_obj_t *s_phone;
 lv_obj_t *s_tool_cards[kToolCount];
 lv_obj_t *s_tool_labels[kToolCount];
 lv_obj_t *s_helper;
-lv_obj_t *s_mode;
-lv_obj_t *s_last_action;
+lv_obj_t *s_mode_title;
 lv_obj_t *s_up_action;
 lv_obj_t *s_down_action;
 lv_obj_t *s_up_panel;
@@ -37,13 +40,16 @@ lv_obj_t *s_up_icon;
 lv_obj_t *s_down_icon;
 lv_obj_t *s_ok_label;
 lv_obj_t *s_ok_action;
+lv_obj_t *s_volume_panel;
+lv_obj_t *s_volume_up;
+lv_obj_t *s_volume_down;
+lv_obj_t *s_wifi_bars[3];
 lv_timer_t *s_timer;
 lv_timer_t *s_press_timer;
 uint8_t s_pressed_button;
 uint32_t s_camera_delay_seconds = 3;
 int64_t s_camera_deadline_us;
 ui_pixel_battery_t s_battery{};
-const char *s_last_action_text = "最近 等待";
 
 lv_obj_t *panel(lv_obj_t *parent, int x, int y, int w, int h,
                 uint32_t color, uint32_t border) {
@@ -71,10 +77,18 @@ const char *state_text(BleState state) {
         case BleState::Starting: return "正在启动蓝牙";
         case BleState::Advertising: return "等待手机连接";
         case BleState::Pairing: return "请在手机上确认";
-        case BleState::Connected: return "已连接";
+        case BleState::Connected: return "已连接 · 控制就绪";
         case BleState::Error: return "蓝牙不可用";
     }
     return "未知状态";
+}
+
+void refresh_wifi() {
+    auto &wifi = WifiManager::GetInstance();
+    const bool connected = wifi.IsConnected();
+    const int rssi = connected ? wifi.GetRssi() : -127;
+    const int bars = !connected ? 0 : rssi >= -60 ? 3 : rssi >= -75 ? 2 : 1;
+    ui_pixel_wifi_bars_set(s_wifi_bars, bars, connected ? UI_TEXT : UI_TEXT_DIM);
 }
 
 size_t tool_index(Mode mode) {
@@ -92,10 +106,29 @@ void refresh_locked() {
     if (!s_screen) return;
     const BleState state = ble_state();
     const Mode mode = ble_mode();
-    ui_pixel_label_set_text(s_state, state_text(state));
-    ui_pixel_label_set_text(s_device, "Passport R2");
+    const bool control_ready = state == BleState::Connected && ble_control_ready(mode);
+    refresh_wifi();
+    ui_pixel_label_set_text(
+        s_state, state == BleState::Connected && !control_ready
+            ? "已连接 · 等待控制通道" : state_text(state));
+    const char *local_name = ble_device_name();
+    const std::string local_text =
+        std::string("本机 ") + (local_name && local_name[0] ? local_name : "Passport R2");
+    ui_pixel_label_set_text(s_device, local_text.c_str());
 
-    const uint32_t status_color = state == BleState::Connected ? UI_SUCCESS
+    const char *phone_name = ble_peer_name();
+    std::string phone_text = "手机 ";
+    if (state != BleState::Connected) {
+        phone_text += "--";
+    } else if (phone_name && phone_name[0]) {
+        phone_text += passport::ssid_display(phone_name, &buddy_font_16);
+    } else {
+        phone_text += "名称未公开";
+    }
+    ui_pixel_label_set_text(s_phone, phone_text.c_str());
+
+    const uint32_t status_color = state == BleState::Connected
+        ? (control_ready ? UI_SUCCESS : UI_WARNING)
         : state == BleState::Error ? UI_DANGER
         : state == BleState::Pairing ? UI_WARNING
         : UI_ACCENT;
@@ -109,10 +142,8 @@ void refresh_locked() {
                             selected ? UI_ACCENT : UI_TEXT_DIM);
     }
 
-    char mode_summary[32];
     char ok_summary[32];
     char helper[32];
-    std::snprintf(mode_summary, sizeof(mode_summary), "工具 %s", mode_name(mode));
 
     const char *up = "上一条";
     const char *down = "下一条";
@@ -150,9 +181,8 @@ void refresh_locked() {
             break;
     }
 
+    ui_pixel_label_set_text(s_mode_title, mode_name(mode));
     ui_pixel_label_set_text(s_helper, helper);
-    ui_pixel_label_set_text(s_mode, mode_summary);
-    ui_pixel_label_set_text(s_last_action, s_last_action_text);
     ui_pixel_label_set_text(s_up_action, up);
     ui_pixel_label_set_text(s_down_action, down);
     ui_pixel_label_set_text(s_ok_action, ok);
@@ -188,31 +218,21 @@ void set_pressed(uint8_t button, bool pressed) {
         ui_pixel_text_color(s_ok_action, pressed ? UI_ON_ACCENT : UI_TEXT);
 }
 
-void restore_pressed(lv_timer_t *timer) {
-    set_pressed(s_pressed_button, false);
-    if (s_press_timer == timer) s_press_timer = nullptr;
+void set_volume_pressed(uint8_t button, bool pressed) {
+    if (!s_volume_panel) return;
+    ui_pixel_bg_color(s_volume_panel, pressed ? UI_SURFACE_ALT : UI_SURFACE);
+    lv_obj_set_style_border_color(
+        s_volume_panel, lv_color_hex(pressed ? UI_ACCENT : UI_BORDER), 0);
+    ui_pixel_text_color(s_volume_up,
+                        button == BSP_BTN_UP && pressed ? UI_ACCENT : UI_TEXT);
+    ui_pixel_text_color(s_volume_down,
+                        button == BSP_BTN_DOWN && pressed ? UI_ACCENT : UI_TEXT);
 }
 
-const char *action_text_for(Mode mode, uint8_t button, bool long_press) {
-    if (long_press) return "最近 换工具";
-    if (mode == Mode::Presentation) {
-        if (button == BSP_BTN_UP) return "最近 上一页";
-        if (button == BSP_BTN_DOWN) return "最近 下一页";
-        return "最近 开始演示";
-    }
-    if (mode == Mode::Camera) {
-        if (button == BSP_BTN_UP) return "最近 延时 -";
-        if (button == BSP_BTN_DOWN) return "最近 延时 +";
-        return "最近 拍照";
-    }
-    if (mode == Mode::Music) {
-        if (button == BSP_BTN_UP) return "最近 上一首";
-        if (button == BSP_BTN_DOWN) return "最近 下一首";
-        return "最近 播放暂停";
-    }
-    if (button == BSP_BTN_UP) return "最近 上一条";
-    if (button == BSP_BTN_DOWN) return "最近 下一条";
-    return "最近 播放暂停";
+void restore_pressed(lv_timer_t *timer) {
+    set_pressed(s_pressed_button, false);
+    set_volume_pressed(s_pressed_button, false);
+    if (s_press_timer == timer) s_press_timer = nullptr;
 }
 
 }  // namespace
@@ -229,77 +249,91 @@ void ui_show() {
     ui_pixel_background(s_screen);
 
     lv_obj_t *top = ui_pixel_top_bar(s_screen);
+    ui_pixel_wifi_bars_create(top, UI_STATUS_WIFI_X, 18, s_wifi_bars);
     lv_obj_t *title = ui_pixel_label(top, "BLE 工具箱", &buddy_font_16, UI_TEXT);
     lv_obj_align(title, LV_ALIGN_LEFT_MID, 42, 0);
     s_battery = ui_pixel_battery_create(top, UI_STATUS_BATTERY_X, 6, UI_TEXT,
                                         &lv_font_montserrat_14);
 
-    lv_obj_t *status = panel(s_screen, 12, 32, 216, 40, UI_SURFACE, UI_BORDER);
-    s_status_dot = panel(status, 9, 11, 7, 7, UI_ACCENT, UI_ACCENT);
+    s_status_dot = panel(s_screen, 12, 37, 10, 10, UI_ACCENT, UI_ACCENT);
     lv_obj_set_style_radius(s_status_dot, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_border_width(s_status_dot, 0, 0);
-    lv_obj_t *ble = ui_pixel_label(status, "BLE HID",
-                                    &lv_font_montserrat_14, UI_TEXT_DIM);
-    label_at(status, ble, 22, 3, 72);
-    s_device = ui_pixel_label(status, "", &lv_font_montserrat_14, UI_TEXT_DIM);
-    label_at(status, s_device, 90, 3, 120);
-    lv_obj_set_style_text_align(s_device, LV_TEXT_ALIGN_RIGHT, 0);
-    s_state = ui_pixel_label(status, "", &buddy_font_16, UI_TEXT);
-    label_at(status, s_state, 22, 18, 188);
+    s_state = ui_pixel_label(s_screen, "", &buddy_font_16, UI_TEXT);
+    label_at(s_screen, s_state, 31, 31, 197);
+    s_phone = ui_pixel_label(s_screen, "", &buddy_font_16, UI_TEXT_DIM);
+    label_at(s_screen, s_phone, 31, 49, 197);
+    lv_label_set_long_mode(s_phone, LV_LABEL_LONG_MODE_DOTS);
+    s_device = ui_pixel_label(s_screen, "", &buddy_font_16, UI_TEXT_DIM);
+    label_at(s_screen, s_device, 31, 67, 197);
+    lv_label_set_long_mode(s_device, LV_LABEL_LONG_MODE_DOTS);
 
     for (size_t i = 0; i < kToolCount; ++i) {
         s_tool_cards[i] = panel(
-            s_screen, 12 + static_cast<int>(i) * 54, 79, 52, 38,
+            s_screen, 12 + static_cast<int>(i) * 54, 88, 52, 30,
             UI_SURFACE, UI_BORDER);
         s_tool_labels[i] = ui_pixel_label(
             s_tool_cards[i], kToolLabels[i], &buddy_font_16, UI_TEXT_DIM);
         lv_obj_center(s_tool_labels[i]);
     }
 
-    s_helper = ui_pixel_label(s_screen, "", &buddy_font_16, UI_TEXT_DIM);
-    label_at(s_screen, s_helper, 12, 121, 216);
+    lv_obj_t *work = panel(s_screen, 12, 122, 216, 104, UI_SURFACE, UI_BORDER);
+    s_mode_title = ui_pixel_label(work, "", &buddy_font_16, UI_ACCENT);
+    label_at(work, s_mode_title, 10, 4, 75);
+    s_helper = ui_pixel_label(work, "", &buddy_font_16, UI_TEXT_DIM);
+    label_at(work, s_helper, 82, 4, 124);
     lv_obj_set_style_text_align(s_helper, LV_TEXT_ALIGN_RIGHT, 0);
 
-    s_up_panel = panel(s_screen, 12, 138, 104, 56, UI_SURFACE, UI_BORDER);
+    s_up_panel = panel(work, 1, 26, 106, 45, UI_SURFACE, UI_BORDER);
     s_up_icon = ui_pixel_label(s_up_panel, "UP",
                                &lv_font_montserrat_20, UI_ACCENT);
-    lv_obj_align(s_up_icon, LV_ALIGN_TOP_MID, 0, 2);
+    lv_obj_align(s_up_icon, LV_ALIGN_TOP_MID, 0, -1);
     s_up_action = ui_pixel_label(s_up_panel, "", &buddy_font_16, UI_TEXT);
-    label_at(s_up_panel, s_up_action, 5, 31, 94);
+    label_at(s_up_panel, s_up_action, 5, 24, 96);
     lv_obj_set_style_text_align(s_up_action, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_long_mode(s_up_action, LV_LABEL_LONG_MODE_DOTS);
 
-    s_down_panel = panel(s_screen, 124, 138, 104, 56, UI_SURFACE, UI_BORDER);
+    s_down_panel = panel(work, 109, 26, 106, 45, UI_SURFACE, UI_BORDER);
     s_down_icon = ui_pixel_label(s_down_panel, "DN",
                                  &lv_font_montserrat_20, UI_ACCENT);
-    lv_obj_align(s_down_icon, LV_ALIGN_TOP_MID, 0, 2);
+    lv_obj_align(s_down_icon, LV_ALIGN_TOP_MID, 0, -1);
     s_down_action = ui_pixel_label(s_down_panel, "", &buddy_font_16, UI_TEXT);
-    label_at(s_down_panel, s_down_action, 5, 31, 94);
+    label_at(s_down_panel, s_down_action, 5, 24, 96);
     lv_obj_set_style_text_align(s_down_action, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_long_mode(s_down_action, LV_LABEL_LONG_MODE_DOTS);
 
-    s_ok_panel = panel(s_screen, 12, 201, 216, 36, UI_SURFACE, UI_BORDER);
-    s_ok_badge = panel(s_ok_panel, 9, 4, 28, 28, UI_SURFACE, UI_ACCENT);
+    s_ok_panel = panel(work, 1, 73, 214, 30, UI_SURFACE, UI_BORDER);
+    s_ok_badge = panel(s_ok_panel, 6, 3, 24, 24, UI_SURFACE, UI_ACCENT);
     lv_obj_set_style_radius(s_ok_badge, LV_RADIUS_CIRCLE, 0);
     s_ok_label = ui_pixel_label(s_ok_badge, "OK",
                                 &lv_font_montserrat_14, UI_ACCENT);
     lv_obj_center(s_ok_label);
     s_ok_action = ui_pixel_label(s_ok_panel, "", &buddy_font_16, UI_TEXT);
-    label_at(s_ok_panel, s_ok_action, 46, 8, 160);
+    label_at(s_ok_panel, s_ok_action, 36, 5, 172);
     lv_obj_set_style_text_align(s_ok_action, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_long_mode(s_ok_action, LV_LABEL_LONG_MODE_DOTS);
 
-    lv_obj_t *mode_panel = panel(s_screen, 12, 243, 104, 28,
-                                 UI_SURFACE, UI_BORDER);
-    s_mode = ui_pixel_label(mode_panel, "", &buddy_font_16, UI_ACCENT);
-    lv_obj_center(s_mode);
-    lv_obj_t *recent_panel = panel(s_screen, 124, 243, 104, 28,
-                                   UI_SURFACE, UI_BORDER);
-    s_last_action = ui_pixel_label(recent_panel, "", &buddy_font_16, UI_TEXT);
-    lv_obj_center(s_last_action);
+    s_volume_panel = panel(s_screen, 12, 232, 216, 36,
+                           UI_SURFACE, UI_BORDER);
+    lv_obj_t *volume_title = ui_pixel_label(
+        s_volume_panel, "音量", &buddy_font_16, UI_ACCENT);
+    label_at(s_volume_panel, volume_title, 8, 8, 42);
+    s_volume_up = ui_pixel_label(
+        s_volume_panel, "长按UP +", &buddy_font_16, UI_TEXT);
+    label_at(s_volume_panel, s_volume_up, 55, 8, 74);
+    lv_obj_set_style_text_align(s_volume_up, LV_TEXT_ALIGN_CENTER, 0);
+    s_volume_down = ui_pixel_label(
+        s_volume_panel, "长按DN -", &buddy_font_16, UI_TEXT);
+    label_at(s_volume_panel, s_volume_down, 135, 8, 74);
+    lv_obj_set_style_text_align(s_volume_down, LV_TEXT_ALIGN_CENTER, 0);
 
-    ui_pixel_footer(s_screen, "上下操作 · 确定执行",
-                    "长按上/下换工具", &buddy_font_16);
+    lv_obj_t *hint1 = ui_pixel_label(
+        s_screen, "短按执行 · 长按调音量", &buddy_font_16, UI_TEXT_DIM);
+    label_at(s_screen, hint1, 12, 276, 216);
+    lv_obj_set_style_text_align(hint1, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_t *hint2 = ui_pixel_label(
+        s_screen, "双击上/下切换工具", &buddy_font_16, UI_TEXT_DIM);
+    label_at(s_screen, hint2, 12, 295, 216);
+    lv_obj_set_style_text_align(hint2, LV_TEXT_ALIGN_CENTER, 0);
     lv_screen_load(s_screen);
     refresh_locked();
     s_timer = lv_timer_create(timer_callback, 250, nullptr);
@@ -320,11 +354,13 @@ void ui_hide() {
         lv_obj_delete(s_screen);
         s_screen = nullptr;
     }
-    s_status_dot = s_state = s_device = s_helper = s_mode = nullptr;
-    s_last_action = s_ok_action = s_ok_badge = nullptr;
+    s_status_dot = s_state = s_device = s_phone = nullptr;
+    s_helper = s_mode_title = s_ok_action = s_ok_badge = nullptr;
     s_up_action = s_down_action = nullptr;
     s_up_panel = s_down_panel = s_ok_panel = nullptr;
     s_up_icon = s_down_icon = s_ok_label = nullptr;
+    s_volume_panel = s_volume_up = s_volume_down = nullptr;
+    for (auto &bar : s_wifi_bars) bar = nullptr;
     for (size_t i = 0; i < kToolCount; ++i) {
         s_tool_cards[i] = nullptr;
         s_tool_labels[i] = nullptr;
@@ -341,12 +377,12 @@ void ui_key_event(uint8_t button, app_btn_event_t event) {
         set_pressed(button, true);
     } else if (event == BTN_EVT_RELEASE || event == BTN_EVT_LONG_UP) {
         set_pressed(button, false);
-    } else if (event == BTN_EVT_CLICK || event == BTN_EVT_LONG) {
+    } else if (event == BTN_EVT_CLICK || event == BTN_EVT_LONG ||
+               event == BTN_EVT_DOUBLE) {
         s_pressed_button = button;
         set_pressed(button, true);
-        s_last_action_text = action_text_for(
-            ble_mode(), button, event == BTN_EVT_LONG);
-        ui_pixel_label_set_text(s_last_action, s_last_action_text);
+        if (event == BTN_EVT_LONG)
+            set_volume_pressed(button, true);
         if (s_press_timer) lv_timer_delete(s_press_timer);
         s_press_timer = lv_timer_create(restore_pressed, 140, nullptr);
         if (s_press_timer) lv_timer_set_repeat_count(s_press_timer, 1);

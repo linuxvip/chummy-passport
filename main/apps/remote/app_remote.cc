@@ -98,7 +98,8 @@ void stop() {
 
 void on_key(uint8_t button, app_btn_event_t event, uint16_t) {
     ui_key_event(button, event);
-    if (event == BTN_EVT_LONG && (button == BSP_BTN_UP || button == BSP_BTN_DOWN)) {
+    if (event == BTN_EVT_DOUBLE &&
+        (button == BSP_BTN_UP || button == BSP_BTN_DOWN)) {
         cancel_shutter();
         s_mode = cycle_mode(s_mode, button == BSP_BTN_UP ? -1 : 1);
         save_mode_and_delay();
@@ -107,6 +108,14 @@ void on_key(uint8_t button, app_btn_event_t event, uint16_t) {
         ESP_LOGI(kTag, "HID mode: %s", mode_name(s_mode));
         return;
     }
+
+    const Action volume = volume_action_for(button, event);
+    if (volume != Action::None) {
+        if (!ble_send(volume))
+            ESP_LOGD(kTag, "Volume ignored: state=%d", static_cast<int>(ble_state()));
+        return;
+    }
+
     if (event != BTN_EVT_CLICK) return;
 
     if (button == BSP_BTN_OK && ble_state() == BleState::Error) {
