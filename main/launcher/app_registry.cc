@@ -324,7 +324,9 @@ const passport_app_t *app_registry_get_by_id(passport_app_id_t id) {
     // 首页不在 s_apps 轮播列表里,但仍必须能被 switch_to() 直接寻址。
     // 少了这个特判,切回首页会因为找不到 app 实例而停在过渡屏(黑屏)。
     if (id == APP_ID_HOME) return &g_home_app;
-    if (id == APP_ID_WIFI) return &g_wifi_app; // hidden system setup, never a launcher card
+    // Hidden from Flow/Grid; the colour-grid style exposes a direct
+    // system shortcut to phone setup.
+    if (id == APP_ID_WIFI) return &g_wifi_app;
     for (size_t i = 0; i < kAppCount; ++i) {
         if (s_apps[i] && s_apps[i]->id == id) {
             return s_apps[i];

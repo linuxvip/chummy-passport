@@ -6,6 +6,7 @@ import re
 
 root = Path(__file__).resolve().parents[1]
 launcher = (root / "main/launcher/launcher.cc").read_text(encoding="utf8")
+network = (root / "main/launcher/network_launcher.cc").read_text(encoding="utf8")
 settings = (root / "main/launcher/settings.cc").read_text(encoding="utf8")
 settings_header = (root / "main/launcher/settings.h").read_text(encoding="utf8")
 style_header = (root / "main/launcher/launcher_style.h").read_text(encoding="utf8")
@@ -54,8 +55,10 @@ assert len(registered) <= max_tiles
 
 assert "LAUNCHER_STYLE_FLOW = 0" in style_header
 assert "LAUNCHER_STYLE_GRID = 1" in style_header
+assert "LAUNCHER_STYLE_NETWORK = 2" in style_header
 assert "return \"单页轮播\"" in style_header
 assert "return \"应用网格\"" in style_header
+assert "return \"彩色九宫格\"" in style_header
 assert "launcher_style_t settings_get_launcher_style(void);" in settings_header
 assert 'nvs_set_u8(handle, "launcher_style"' in settings
 assert 'nvs_get_u8(handle, "launcher_style"' in settings
@@ -93,5 +96,32 @@ for text in ("上下逐项 · 长按跨行", "确定打开 · 长按确定返回
     assert set(text) - {" "} <= launcher_glyphs, f"launcher font missing {text!r}"
 for text in ("单页轮播", "应用网格", "应用页样式"):
     assert set(text) - {" "} <= buddy_glyphs, f"buddy font missing {text!r}"
+for text in ("彩色九宫格",):
+    assert set(text) - {" "} <= buddy_glyphs, f"buddy font missing {text!r}"
 
-print("Launcher styles: Flow default, 3x4 grid, persistence and key mapping: PASS")
+network_columns = int(re.search(r"constexpr int kColumns = (\d+);", network).group(1))
+network_rows = int(re.search(r"constexpr int kRows = (\d+);", network).group(1))
+network_icon = int(re.search(r"constexpr int kIconSize = (\d+);", network).group(1))
+assert network_columns == 3 and network_rows == 3
+assert network_icon == 56
+assert "constexpr int kMaxTiles = kColumns * kRows;" in network
+assert "constexpr int kPageSize = kMaxTiles;" in network
+assert "constexpr int kEntryCount = 12;" in network
+assert "constexpr int kPageCount = (kEntryCount + kPageSize - 1) / kPageSize;" in network
+network_entries_block = network.split("constexpr passport_app_id_t kEntries[kEntryCount] = {", 1)[1].split("};", 1)[0]
+assert len(re.findall(r"APP_ID_[A-Z_]+", network_entries_block)) == 12
+assert "gradient_box(" in network
+assert "draw_tile_icon" in network
+assert "pen.ring(1, 1, 42, 42, 10, 2, palette.accent);" in network
+assert "network_launcher_build();" in launcher
+assert "network_launcher_show();" in launcher
+assert "network_launcher_on_key(btn, event);" in launcher
+assert "network_launcher_destroy();" in launcher
+assert "network_launcher_update_status();" in launcher
+assert "constexpr int kPageDotY = 288;" in network
+assert 'return "首页";' in network and 'return "网络";' in network
+assert "kColumns : 1" in network
+for text in ("首页", "网络"):
+    assert set(text) - {" "} <= launcher_glyphs, f"launcher font missing {text!r}"
+
+print("Launcher styles: Flow, 3x4 grid, paged 3x3 colour grid, persistence and keys: PASS")

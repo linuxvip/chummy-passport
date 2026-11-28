@@ -2,6 +2,7 @@
 #include "launcher/launcher.h"
 #include "launcher/app_registry.h"
 #include "launcher/launcher_style.h"
+#include "launcher/network_launcher.h"
 #include "launcher/settings.h"
 #include "wifi_manager.h"
 #include "bsp_battery.h"
@@ -840,8 +841,16 @@ void build_grid_ui_locked() {
 }  // namespace
 
 void launcher_ui_init(void) {
-    if (s_screen) launcher_ui_hide();
+    if (s_screen || s_rendered_style == LAUNCHER_STYLE_NETWORK)
+        launcher_ui_hide();
     bsp_lvgl_lock(-1);
+
+    if (settings_get_launcher_style() == LAUNCHER_STYLE_NETWORK) {
+        network_launcher_build();
+        s_rendered_style = LAUNCHER_STYLE_NETWORK;
+        bsp_lvgl_unlock();
+        return;
+    }
 
     if (settings_get_launcher_style() == LAUNCHER_STYLE_GRID) {
         build_grid_ui_locked();
@@ -997,6 +1006,13 @@ void launcher_ui_init(void) {
 
 void launcher_ui_show(void) {
     const launcher_style_t style = settings_get_launcher_style();
+    if (style == LAUNCHER_STYLE_NETWORK) {
+        bsp_lvgl_lock(-1);
+        network_launcher_show();
+        s_rendered_style = LAUNCHER_STYLE_NETWORK;
+        bsp_lvgl_unlock();
+        return;
+    }
     if (!s_screen || s_rendered_style != style) {
         launcher_ui_init();
         return;
@@ -1016,6 +1032,8 @@ void launcher_ui_hide(void) {
     // Launcher 不与重型 App 同时常驻。Radio 的音频驱动和复杂 UI 会把单核
     // C3 的内部堆推到极限，进入 App 前释放主页可避免 LVGL 分配失败崩溃。
     bsp_lvgl_lock(-1);
+    if (s_rendered_style == LAUNCHER_STYLE_NETWORK)
+        network_launcher_destroy();
     if (s_screen) lv_obj_delete(s_screen);
     s_screen = nullptr;
     s_viewport = nullptr;
@@ -1043,6 +1061,10 @@ void launcher_ui_hide(void) {
 }
 
 void launcher_ui_update_status(void) {
+    if (s_rendered_style == LAUNCHER_STYLE_NETWORK) {
+        network_launcher_update_status();
+        return;
+    }
     if (!s_screen) return;
     ui_pixel_battery_set(&s_battery, bsp_battery_soc());
 
@@ -1058,6 +1080,12 @@ void launcher_ui_update_status(void) {
 }
 
 void launcher_ui_on_key(uint8_t btn, app_btn_event_t event) {
+    if (s_rendered_style == LAUNCHER_STYLE_NETWORK) {
+        bsp_lvgl_lock(-1);
+        network_launcher_on_key(btn, event);
+        bsp_lvgl_unlock();
+        return;
+    }
     if (!s_tile_count || !s_screen) return;
 
     bsp_lvgl_lock(-1);

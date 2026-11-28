@@ -30,6 +30,7 @@ idf_component_register(
         "ui_sfx_tone.c"
         "boot_splash.c"
         "launcher/launcher.cc"
+        "launcher/network_launcher.cc"
         "launcher/app_registry.cc"
         "launcher/wifi_setup.cc"
         "launcher/wifi_picker.cc"
