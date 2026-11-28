@@ -82,7 +82,7 @@ typedef struct {
     uint8_t minute;
     uint8_t time_mode;
     uint8_t zi_rule;
-    uint8_t city_id;
+    uint16_t city_id;
     int32_t longitude_e4;
     // 手动摇卦：初爻到上爻的 6/7/8/9；时间起卦忽略。
     uint8_t line_values[LIUYAO_LINE_COUNT];

@@ -1,0 +1,662 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>八字排盘 · 全国地区选择效果</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --stage: #0d1110;
+    --stage-text: #f1ead9;
+    --stage-dim: #aaa99d;
+    --paper: #0a151c;
+    --surface: #122330;
+    --surface-alt: #182d3b;
+    --border: #476273;
+    --text: #f3ead7;
+    --text-dim: #b5b3a5;
+    --muted: #70808a;
+    --accent: #dfb56b;
+    --on-accent: #121b20;
+    --font-ui: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    background: var(--stage);
+    color: var(--stage-text);
+    font-family: var(--font-ui);
+  }
+
+  body { padding: 48px 44px 58px; }
+
+  .page {
+    width: 2084px;
+    margin: 0 auto;
+  }
+
+  .intro {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 40px;
+    padding-bottom: 28px;
+    border-bottom: 1px solid #24302d;
+  }
+
+  h1 {
+    margin: 0 0 12px;
+    font-size: 34px;
+    line-height: 1.1;
+    font-weight: 650;
+    letter-spacing: .02em;
+  }
+
+  .intro p {
+    margin: 0;
+    color: var(--stage-dim);
+    font-size: 16px;
+    line-height: 1.65;
+  }
+
+  .summary {
+    display: flex;
+    gap: 10px;
+    flex: 0 0 auto;
+  }
+
+  .summary span {
+    display: inline-block;
+    padding: 9px 14px;
+    border: 1px solid rgba(223, 181, 107, .34);
+    background: rgba(223, 181, 107, .07);
+    color: var(--accent);
+    font-size: 14px;
+    letter-spacing: .03em;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(4, 500px);
+    gap: 28px;
+    margin-top: 34px;
+  }
+
+  figure { margin: 0; }
+
+  .bezel {
+    width: 500px;
+    height: 660px;
+    padding: 10px;
+    border: 1px solid #2d3936;
+    border-radius: 24px;
+    background: #050807;
+    box-shadow: 0 24px 54px rgba(0, 0, 0, .46);
+  }
+
+  figure.active .bezel {
+    border-color: rgba(223, 181, 107, .62);
+    box-shadow: 0 0 0 1px rgba(223, 181, 107, .11), 0 24px 54px rgba(0, 0, 0, .46);
+  }
+
+  .screen {
+    position: relative;
+    width: 240px;
+    height: 320px;
+    overflow: hidden;
+    transform: scale(2);
+    transform-origin: top left;
+    background: var(--paper);
+    color: var(--text);
+    font-family: var(--font-ui);
+    font-size: 16px;
+    line-height: 1;
+    text-rendering: geometricPrecision;
+  }
+
+  .bar {
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 26px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .bar-title {
+    position: absolute;
+    left: 42px;
+    top: 5px;
+    font-size: 16px;
+    color: var(--text);
+  }
+
+  .wifi {
+    position: absolute;
+    left: 18px;
+    bottom: 8px;
+    display: flex;
+    gap: 2px;
+    align-items: flex-end;
+  }
+
+  .wifi i {
+    display: block;
+    width: 2px;
+    background: var(--text);
+  }
+
+  .wifi i:nth-child(1) { height: 4px; }
+  .wifi i:nth-child(2) { height: 7px; }
+  .wifi i:nth-child(3) { height: 10px; }
+
+  .battery {
+    position: absolute;
+    right: 12px;
+    top: 8px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    color: var(--text);
+  }
+
+  .battery-frame {
+    position: relative;
+    width: 20px;
+    height: 10px;
+    padding: 1px;
+    border: 1.5px solid var(--text);
+  }
+
+  .battery-frame::after {
+    content: "";
+    position: absolute;
+    right: -4px;
+    top: 2px;
+    width: 2px;
+    height: 5px;
+    background: var(--text);
+  }
+
+  .battery-fill {
+    display: block;
+    width: 88%;
+    height: 100%;
+    background: var(--accent);
+  }
+
+  .sec {
+    position: absolute;
+    left: 12px;
+    font-size: 11px;
+    line-height: 13px;
+    letter-spacing: 2px;
+    color: #8b9698;
+  }
+
+  .sec::after {
+    content: "";
+    display: inline-block;
+    vertical-align: middle;
+    width: 112px;
+    height: 1px;
+    margin-left: 8px;
+    background: #2f3d44;
+  }
+
+  .row {
+    position: absolute;
+    left: 12px;
+    width: 216px;
+    height: 24px;
+    background: var(--paper);
+  }
+
+  .row.sel {
+    background: var(--surface-alt);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+
+  .name {
+    position: absolute;
+    left: 9px;
+    top: 2px;
+    color: var(--text-dim);
+    font-size: 16px;
+  }
+
+  .row.sel .name { color: var(--text); }
+
+  .value {
+    position: absolute;
+    right: 9px;
+    top: 2px;
+    color: var(--text);
+  }
+
+  .row.sel .value { color: var(--accent); }
+
+  .chips {
+    position: absolute;
+    right: 6px;
+    top: 1px;
+    display: flex;
+    gap: 4px;
+  }
+
+  .chip {
+    height: 22px;
+    padding: 0 6px;
+    border: 1px solid #486270;
+    background: var(--paper);
+    color: var(--text-dim);
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .chip.on {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 700;
+  }
+
+  .chip.off {
+    border-color: #33454f;
+    color: #65727a;
+  }
+
+  .date {
+    position: absolute;
+    right: 9px;
+    top: 3px;
+    font-size: 16px;
+    letter-spacing: .4px;
+  }
+
+  .date b {
+    font-weight: 400;
+    color: var(--text);
+  }
+
+  .date i {
+    margin: 0 2px;
+    color: #60717b;
+    font-style: normal;
+  }
+
+  .time {
+    position: absolute;
+    right: 9px;
+    top: 3px;
+    font-size: 16px;
+  }
+
+  .time i {
+    margin: 0 4px;
+    color: #60717b;
+    font-style: normal;
+  }
+
+  .city-row {
+    padding-right: 0;
+  }
+
+  .city-row .name {
+    width: 54px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .city-value {
+    position: absolute;
+    left: 82px;
+    top: 3px;
+    width: 118px;
+    text-align: center;
+    color: var(--text);
+    white-space: nowrap;
+  }
+
+  .city-row.sel .city-value { color: var(--accent); }
+
+  .arrow {
+    position: absolute;
+    top: 2px;
+    width: 12px;
+    text-align: center;
+    color: #78858d;
+    font-size: 14px;
+  }
+
+  .arrow.left { left: 66px; }
+  .arrow.right { left: 204px; }
+  .city-row.sel .arrow { color: var(--accent); }
+
+  .btn {
+    position: absolute;
+    left: 12px;
+    width: 216px;
+    height: 26px;
+    border: 1px solid var(--accent);
+    background: rgba(223, 181, 107, .08);
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+  }
+
+  .foot-rule {
+    position: absolute;
+    left: 12px;
+    top: 272px;
+    width: 216px;
+    height: 1px;
+    background: #34444a;
+  }
+
+  .foot {
+    position: absolute;
+    left: 12px;
+    width: 216px;
+    text-align: center;
+    color: var(--text-dim);
+    font-size: 15px;
+  }
+
+  .foot.primary { top: 277px; }
+  .foot.secondary { top: 299px; }
+
+  figcaption {
+    width: 500px;
+    margin-top: 13px;
+    color: var(--stage-dim);
+    font-size: 14px;
+    line-height: 1.65;
+  }
+
+  figcaption strong {
+    display: block;
+    margin-bottom: 5px;
+    color: var(--stage-text);
+    font-size: 17px;
+    font-weight: 600;
+  }
+
+  figcaption em {
+    color: var(--accent);
+    font-style: normal;
+  }
+
+  .note {
+    margin-top: 28px;
+    display: flex;
+    gap: 32px;
+    padding: 18px 22px;
+    border-left: 2px solid var(--accent);
+    background: #111817;
+    color: var(--stage-dim);
+    font-size: 14px;
+    line-height: 1.75;
+  }
+
+  .note b { color: var(--stage-text); font-weight: 600; }
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="intro">
+    <div>
+      <h1>八字排盘 · 全国地区选择效果</h1>
+      <p>出生地改为“省份 → 城市 → 区县”三级选择，每一级按地名拼音升序。</p>
+    </div>
+    <div class="summary">
+      <span>34 个省级行政区</span>
+      <span>369 个地级市 / 州 / 盟</span>
+      <span>3180 个区县地点</span>
+      <span>240 × 320</span>
+    </div>
+  </header>
+
+  <section class="grid">
+    <figure>
+      <div class="bezel">
+        <div class="screen">
+          <div class="bar">
+            <div class="wifi"><i></i><i></i><i></i></div>
+            <div class="bar-title">出生资料</div>
+            <div class="battery"><span>99%</span><div class="battery-frame"><span class="battery-fill"></span></div></div>
+          </div>
+
+          <div class="sec" style="top:28px">基本</div>
+          <div class="row" style="top:42px">
+            <span class="name">性别</span>
+            <span class="chips"><span class="chip on">男</span><span class="chip">女</span></span>
+          </div>
+          <div class="row" style="top:66px">
+            <span class="name">历法</span>
+            <span class="chips"><span class="chip on">公历</span><span class="chip">农历</span><span class="chip off">闰月</span></span>
+          </div>
+
+          <div class="sec" style="top:92px">出生时刻</div>
+          <div class="row" style="top:106px">
+            <span class="name">出生日期</span>
+            <span class="date"><b>1990</b><i>-</i><b>01</b><i>-</i><b>01</b></span>
+          </div>
+          <div class="row" style="top:130px">
+            <span class="name">出生时间</span>
+            <span class="time">12<i>:</i>00</span>
+          </div>
+          <div class="row" style="top:154px">
+            <span class="name">子时</span>
+            <span class="chips"><span class="chip on">早子时</span><span class="chip">晚子时</span></span>
+          </div>
+
+          <div class="sec" style="top:180px">地点与校正</div>
+          <div class="row sel city-row" style="top:194px">
+            <span class="name">出生地</span>
+            <span class="arrow left">&lt;</span>
+            <span class="city-value">北京</span>
+            <span class="arrow right">&gt;</span>
+          </div>
+          <div class="row" style="top:218px">
+            <span class="name">时间制</span>
+            <span class="chips"><span class="chip">标准时</span><span class="chip on">真太阳时</span></span>
+          </div>
+          <div class="btn" style="top:243px">开始排盘</div>
+
+          <div class="foot-rule"></div>
+          <div class="foot primary">上下选择 · 确定切换</div>
+          <div class="foot secondary">长按下键直接排盘</div>
+        </div>
+      </div>
+      <figcaption>
+        <strong>01　选中出生地</strong>
+        原来只能循环少数城市；现在仍是同一行，按“确定”进入全国地区选择，不增加页面高度。
+      </figcaption>
+    </figure>
+
+    <figure class="active">
+      <div class="bezel">
+        <div class="screen">
+          <div class="bar">
+            <div class="wifi"><i></i><i></i><i></i></div>
+            <div class="bar-title">出生资料</div>
+            <div class="battery"><span>99%</span><div class="battery-frame"><span class="battery-fill"></span></div></div>
+          </div>
+
+          <div class="sec" style="top:28px">基本</div>
+          <div class="row" style="top:42px">
+            <span class="name">性别</span>
+            <span class="chips"><span class="chip on">男</span><span class="chip">女</span></span>
+          </div>
+          <div class="row" style="top:66px">
+            <span class="name">历法</span>
+            <span class="chips"><span class="chip on">公历</span><span class="chip">农历</span><span class="chip off">闰月</span></span>
+          </div>
+
+          <div class="sec" style="top:92px">出生时刻</div>
+          <div class="row" style="top:106px">
+            <span class="name">出生日期</span>
+            <span class="date"><b>1990</b><i>-</i><b>01</b><i>-</i><b>01</b></span>
+          </div>
+          <div class="row" style="top:130px">
+            <span class="name">出生时间</span>
+            <span class="time">12<i>:</i>00</span>
+          </div>
+          <div class="row" style="top:154px">
+            <span class="name">子时</span>
+            <span class="chips"><span class="chip on">早子时</span><span class="chip">晚子时</span></span>
+          </div>
+
+          <div class="sec" style="top:180px">地点与校正</div>
+          <div class="row sel city-row" style="top:194px">
+            <span class="name">省份</span>
+            <span class="arrow left">&lt;</span>
+            <span class="city-value">河北</span>
+            <span class="arrow right">&gt;</span>
+          </div>
+          <div class="row" style="top:218px">
+            <span class="name">时间制</span>
+            <span class="chips"><span class="chip">标准时</span><span class="chip on">真太阳时</span></span>
+          </div>
+          <div class="btn" style="top:243px">开始排盘</div>
+
+          <div class="foot-rule"></div>
+          <div class="foot primary" style="color:#dfb56b">上下选省份 · 确定进入</div>
+          <div class="foot secondary">长按下键直接排盘</div>
+        </div>
+      </div>
+      <figcaption>
+        <strong>02　选择省份</strong>
+        上下键在 <em>34 个省级行政区</em> 之间切换；确定后进入该省地区列表，避免在全国三千多项中逐项翻找。
+      </figcaption>
+    </figure>
+
+    <figure>
+      <div class="bezel">
+        <div class="screen">
+          <div class="bar">
+            <div class="wifi"><i></i><i></i><i></i></div>
+            <div class="bar-title">出生资料</div>
+            <div class="battery"><span>99%</span><div class="battery-frame"><span class="battery-fill"></span></div></div>
+          </div>
+
+          <div class="sec" style="top:28px">基本</div>
+          <div class="row" style="top:42px">
+            <span class="name">性别</span>
+            <span class="chips"><span class="chip on">男</span><span class="chip">女</span></span>
+          </div>
+          <div class="row" style="top:66px">
+            <span class="name">历法</span>
+            <span class="chips"><span class="chip on">公历</span><span class="chip">农历</span><span class="chip off">闰月</span></span>
+          </div>
+
+          <div class="sec" style="top:92px">出生时刻</div>
+          <div class="row" style="top:106px">
+            <span class="name">出生日期</span>
+            <span class="date"><b>1990</b><i>-</i><b>01</b><i>-</i><b>01</b></span>
+          </div>
+          <div class="row" style="top:130px">
+            <span class="name">出生时间</span>
+            <span class="time">12<i>:</i>00</span>
+          </div>
+          <div class="row" style="top:154px">
+            <span class="name">子时</span>
+            <span class="chips"><span class="chip on">早子时</span><span class="chip">晚子时</span></span>
+          </div>
+
+          <div class="sec" style="top:180px">地点与校正</div>
+          <div class="row sel city-row" style="top:194px">
+            <span class="name">城市</span>
+            <span class="arrow left">&lt;</span>
+            <span class="city-value">石家庄</span>
+            <span class="arrow right">&gt;</span>
+          </div>
+          <div class="row" style="top:218px">
+            <span class="name">时间制</span>
+            <span class="chips"><span class="chip">标准时</span><span class="chip on">真太阳时</span></span>
+          </div>
+          <div class="btn" style="top:243px">开始排盘</div>
+
+          <div class="foot-rule"></div>
+          <div class="foot primary" style="color:#dfb56b">上下选城市 · 确定选县</div>
+          <div class="foot secondary">长按下键直接排盘</div>
+        </div>
+      </div>
+      <figcaption>
+        <strong>03　选择城市</strong>
+        只列出当前省份下的 <em>地级市、自治州或盟</em>；直辖市在这一级显示为“北京”“上海”等。确定后进入区县。
+      </figcaption>
+    </figure>
+
+    <figure>
+      <div class="bezel">
+        <div class="screen">
+          <div class="bar">
+            <div class="wifi"><i></i><i></i><i></i></div>
+            <div class="bar-title">出生资料</div>
+            <div class="battery"><span>99%</span><div class="battery-frame"><span class="battery-fill"></span></div></div>
+          </div>
+
+          <div class="sec" style="top:28px">基本</div>
+          <div class="row" style="top:42px">
+            <span class="name">性别</span>
+            <span class="chips"><span class="chip on">男</span><span class="chip">女</span></span>
+          </div>
+          <div class="row" style="top:66px">
+            <span class="name">历法</span>
+            <span class="chips"><span class="chip on">公历</span><span class="chip">农历</span><span class="chip off">闰月</span></span>
+          </div>
+
+          <div class="sec" style="top:92px">出生时刻</div>
+          <div class="row" style="top:106px">
+            <span class="name">出生日期</span>
+            <span class="date"><b>1990</b><i>-</i><b>01</b><i>-</i><b>01</b></span>
+          </div>
+          <div class="row" style="top:130px">
+            <span class="name">出生时间</span>
+            <span class="time">12<i>:</i>00</span>
+          </div>
+          <div class="row" style="top:154px">
+            <span class="name">子时</span>
+            <span class="chips"><span class="chip on">早子时</span><span class="chip">晚子时</span></span>
+          </div>
+
+          <div class="sec" style="top:180px">地点与校正</div>
+          <div class="row sel city-row" style="top:194px">
+            <span class="name">区县</span>
+            <span class="arrow left">&lt;</span>
+            <span class="city-value">桥西</span>
+            <span class="arrow right">&gt;</span>
+          </div>
+          <div class="row" style="top:218px">
+            <span class="name">时间制</span>
+            <span class="chips"><span class="chip">标准时</span><span class="chip on">真太阳时</span></span>
+          </div>
+          <div class="btn" style="top:243px">开始排盘</div>
+
+          <div class="foot-rule"></div>
+          <div class="foot primary" style="color:#dfb56b">上下选区县 · 确定完成</div>
+          <div class="foot secondary">长按下键直接排盘</div>
+        </div>
+      </div>
+      <figcaption>
+        <strong>04　选择区县</strong>
+        只展示当前城市下的区、县或县级市；确定后同步该地点经度，并完成出生地选择。
+      </figcaption>
+    </figure>
+  </section>
+
+  <div class="note">
+    <div><b>拼音序</b>　省、市、区县均由 A 向 Z 排列；短按上 / 下选择</div>
+    <div><b>快速排盘</b>　当前城市会自动同步经度，长按下键仍可直接排盘</div>
+    <div><b>离线目录</b>　数据存放在 Flash，不占用运行时堆</div>
+  </div>
+</main>
+</body>
+</html>

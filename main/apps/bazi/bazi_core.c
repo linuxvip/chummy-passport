@@ -22,23 +22,7 @@ static const uint8_t kHiddenStems[12][3] = {
 };
 static const uint8_t kHiddenCount[12] = {1, 3, 3, 1, 3, 3, 2, 3, 3, 1, 3, 2};
 
-typedef struct {
-    const char *name;
-    int32_t longitude_e4;
-} bazi_city_t;
-
-static const bazi_city_t kCities[] = {
-    {"北京", 1164074},
-    {"上海", 1214737},
-    {"广州", 1132640},
-    {"深圳", 1140574},
-    {"成都", 1040662},
-    {"西安", 1089397},
-    {"哈尔滨", 1265347},
-    {"乌鲁木齐", 876168},
-    {"香港", 1141690},
-    {"台北", 1215653},
-};
+#include "apps/bazi/bazi_cities.inc"
 
 static bool leap_year(int year) {
     return (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
@@ -208,9 +192,11 @@ bool bazi_core_create(const bazi_birth_t *birth, bazi_chart_t *chart) {
     if (!chart || !bazi_core_valid_birth(birth)) return false;
     memset(chart, 0, sizeof(*chart));
     chart->birth = *birth;
-    if (chart->birth.city_id >= bazi_city_count()) chart->birth.city_id = 0;
+    if (chart->birth.city_id >= bazi_city_count())
+        chart->birth.city_id = BAZI_DEFAULT_CITY_ID;
     if (chart->birth.longitude_e4 == 0)
-        chart->birth.longitude_e4 = kCities[chart->birth.city_id].longitude_e4;
+        chart->birth.longitude_e4 =
+            kCityLongitudeE4[chart->birth.city_id];
 
     int solar_year = birth->year;
     int solar_month = birth->month;
@@ -274,17 +260,69 @@ const char *bazi_god_text(uint8_t god) {
     return god < 10 ? kGods[god] : "日主";
 }
 
-uint8_t bazi_city_count(void) {
-    return (uint8_t)(sizeof(kCities) / sizeof(kCities[0]));
+uint16_t bazi_city_count(void) {
+    return BAZI_CITY_COUNT;
 }
 
-const char *bazi_city_name(uint8_t city_id) {
-    return city_id < bazi_city_count() ? kCities[city_id].name : "北京";
+uint16_t bazi_default_city_id(void) {
+    return BAZI_DEFAULT_CITY_ID;
 }
 
-int32_t bazi_city_longitude_e4(uint8_t city_id) {
-    return city_id < bazi_city_count() ? kCities[city_id].longitude_e4 :
-           kCities[0].longitude_e4;
+const char *bazi_city_name(uint16_t city_id) {
+    return city_id < BAZI_CITY_COUNT
+        ? kCityNameData + kCityNameOffset[city_id]
+        : kCityNameData + kCityNameOffset[BAZI_DEFAULT_CITY_ID];
+}
+
+int32_t bazi_city_longitude_e4(uint16_t city_id) {
+    return city_id < BAZI_CITY_COUNT
+        ? kCityLongitudeE4[city_id] : kCityLongitudeE4[BAZI_DEFAULT_CITY_ID];
+}
+
+uint8_t bazi_city_province(uint16_t city_id) {
+    return bazi_prefecture_province(bazi_city_prefecture(city_id));
+}
+
+uint16_t bazi_city_prefecture(uint16_t city_id) {
+    return city_id < BAZI_CITY_COUNT
+        ? kCityPrefecture[city_id] : kCityPrefecture[BAZI_DEFAULT_CITY_ID];
+}
+
+uint16_t bazi_prefecture_count(void) {
+    return BAZI_PREFECTURE_COUNT;
+}
+
+const char *bazi_prefecture_name(uint16_t prefecture) {
+    return prefecture < BAZI_PREFECTURE_COUNT
+        ? kPrefectureNameData + kPrefectureNameOffset[prefecture] : "";
+}
+
+uint8_t bazi_prefecture_province(uint16_t prefecture) {
+    return prefecture < BAZI_PREFECTURE_COUNT ? kPrefectureProvince[prefecture] : 0;
+}
+
+uint16_t bazi_province_prefecture_count(uint8_t province) {
+    return province < BAZI_PROVINCE_COUNT ? kProvincePrefectureCount[province] : 0;
+}
+
+uint16_t bazi_province_first_prefecture(uint8_t province) {
+    return province < BAZI_PROVINCE_COUNT ? kProvinceFirstPrefecture[province] : 0;
+}
+
+uint16_t bazi_prefecture_city_count(uint16_t prefecture) {
+    return prefecture < BAZI_PREFECTURE_COUNT ? kPrefectureLocationCount[prefecture] : 0;
+}
+
+uint16_t bazi_prefecture_first_city(uint16_t prefecture) {
+    return prefecture < BAZI_PREFECTURE_COUNT ? kPrefectureFirstLocation[prefecture] : 0;
+}
+
+const char *bazi_province_name(uint8_t province) {
+    return province < BAZI_PROVINCE_COUNT ? kProvinceNames[province] : "";
+}
+
+uint8_t bazi_province_count(void) {
+    return BAZI_PROVINCE_COUNT;
 }
 
 uint8_t bazi_element_of_stem(uint8_t stem) {

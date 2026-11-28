@@ -177,8 +177,8 @@ void initialize_location(void) {
             return;
         }
     }
-    s_input.city_id = 0;
-    s_input.longitude_e4 = bazi_city_longitude_e4(0);
+    s_input.city_id = bazi_default_city_id();
+    s_input.longitude_e4 = bazi_city_longitude_e4(bazi_default_city_id());
 }
 
 void initialize_input(void) {
@@ -199,7 +199,7 @@ void initialize_input(void) {
     s_input.minute = (uint8_t)minute;
     s_input.time_mode = BAZI_TIME_STANDARD;
     s_input.zi_rule = settings_get_late_zi() ? BAZI_ZI_LATE : BAZI_ZI_EARLY;
-    s_input.city_id = 0;
+    s_input.city_id = bazi_default_city_id();
     initialize_location();
 }
 

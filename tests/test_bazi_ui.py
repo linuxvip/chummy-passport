@@ -122,8 +122,19 @@ assert "bazi_birth_max_day(&s_birth)" in leap_body
 calendar_body = function_body("cycle_calendar")
 assert "lunar_leap_available()" in calendar_body
 assert "s_birth.lunar_leap = 1;" in calendar_body
+select_body = function_body("select_city")
+assert "s_birth.longitude_e4 = bazi_city_longitude_e4(s_birth.city_id);" in select_body
 city_body = function_body("adjust_city")
-assert "s_birth.longitude_e4 = bazi_city_longitude_e4(s_birth.city_id);" in city_body
+assert "select_city((uint16_t)(first + city));" in city_body
+province_body = function_body("adjust_province")
+assert "bazi_province_first_prefecture(s_city_province)" in province_body
+assert "bazi_prefecture_first_city(s_city_prefecture)" in province_body
+prefecture_body = function_body("adjust_prefecture")
+assert "bazi_province_prefecture_count(s_city_province)" in prefecture_body
+assert "bazi_prefecture_first_city(s_city_prefecture)" in prefecture_body
+assert "uint16_t s_city_choice" in source
+assert "uint8_t s_city_province" in source
+assert "uint16_t s_city_prefecture" in source
 activate_body = function_body("activate_editor_field")
 for field in ("Sex", "Calendar", "Date", "Time", "ZiRule", "City", "TimeMode"):
     assert f"Field::{field}" in activate_body
@@ -139,6 +150,13 @@ assert "advance_editor_segment()" in key_body
 advance_body = function_body("advance_editor_segment")
 assert "move_editor(1)" in advance_body
 assert "s_editor_editing = false;" in advance_body
+assert "field == Field::City && s_editor_segment < 2" in advance_body
+refresh_body = function_body("refresh_editor")
+assert '"上下选省份 · 确定进入"' in refresh_body
+assert '"上下选城市 · 确定选县"' in refresh_body
+assert '"上下选区县 · 确定完成"' in refresh_body
+assert 'choosing_prefecture ? "城市"' in refresh_body
+assert 'city_editing ? "区县" : "出生地"' in refresh_body
 assert '"确定排盘"' in function_body("refresh_editor"), (
     "the calculate row must name its action in the footer")
 
@@ -149,6 +167,17 @@ chart_body = function_body("build_chart")
 assert "ui_pixel_footer" not in chart_body, (
     "the chart must spend the footer area on flow years")
 assert "s_flow_dots" in chart_body
+location_body = function_body("location_text")
+assert '"%s-%s-%s"' in location_body
+assert "bazi_province_name(bazi_city_province(city_id))" in location_body
+assert "bazi_prefecture_name(prefecture)" in location_body
+assert "bazi_city_name(city_id)" in location_body
+assert "lv_text_get_size(&location_size, location, &buddy_font_16" in chart_body
+assert "location_size.x <= 216" in chart_body
+assert "bazi_province_name(bazi_city_province(s_birth.city_id))" in chart_body
+assert "s_location = label(" in chart_body
+assert "x, 82, 54, 22" in chart_body
+assert "x, 106, 54, 22" in chart_body
 flow_top = int(re.search(r"constexpr int kFlowTop = (\d+);", source).group(1))
 flow_step = int(re.search(r"constexpr int kFlowStep = (\d+);", source).group(1))
 flow_height = int(re.search(r"constexpr int kFlowHeight = (\d+);", source).group(1))

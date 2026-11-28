@@ -41,6 +41,78 @@ static void expect_pillars(const bazi_chart_t *chart,
 
 int main(void) {
     bazi_chart_t chart;
+    assert(sizeof(((bazi_birth_t *)0)->city_id) == 2);
+    assert(bazi_city_count() == 3180);
+    assert(bazi_province_count() == 34);
+    assert(bazi_prefecture_count() == 369);
+    uint16_t expected_prefecture = 0;
+    uint16_t expected_city = 0;
+    for (uint8_t province = 0; province < bazi_province_count(); ++province) {
+        assert(bazi_province_name(province)[0]);
+        assert(bazi_province_first_prefecture(province) == expected_prefecture);
+        assert(bazi_province_prefecture_count(province) > 0);
+        for (uint16_t poffset = 0;
+             poffset < bazi_province_prefecture_count(province); ++poffset) {
+            const uint16_t prefecture =
+                bazi_province_first_prefecture(province) + poffset;
+            assert(bazi_prefecture_name(prefecture)[0]);
+            assert(bazi_prefecture_province(prefecture) == province);
+            assert(bazi_prefecture_first_city(prefecture) == expected_city);
+            assert(bazi_prefecture_city_count(prefecture) > 0);
+            for (uint16_t offset = 0;
+                 offset < bazi_prefecture_city_count(prefecture); ++offset) {
+                const uint16_t city = bazi_prefecture_first_city(prefecture) + offset;
+                assert(bazi_city_name(city)[0]);
+                assert(bazi_city_prefecture(city) == prefecture);
+                assert(bazi_city_province(city) == province);
+                assert(bazi_city_longitude_e4(city) >= 700000);
+                assert(bazi_city_longitude_e4(city) <= 1400000);
+            }
+            expected_city += bazi_prefecture_city_count(prefecture);
+        }
+        expected_prefecture += bazi_province_prefecture_count(province);
+    }
+    assert(expected_prefecture == bazi_prefecture_count());
+    assert(expected_city == bazi_city_count());
+    assert(strcmp(bazi_province_name(0), "安徽") == 0);
+    assert(strcmp(bazi_province_name(33), "浙江") == 0);
+    assert(strcmp(bazi_prefecture_name(0), "安庆") == 0);
+
+    uint8_t hebei = 0;
+    uint8_t zhejiang = 0;
+    while (hebei < bazi_province_count() &&
+           strcmp(bazi_province_name(hebei), "河北") != 0) ++hebei;
+    while (zhejiang < bazi_province_count() &&
+           strcmp(bazi_province_name(zhejiang), "浙江") != 0) ++zhejiang;
+    assert(hebei < bazi_province_count());
+    assert(zhejiang < bazi_province_count());
+    const uint16_t hebei_first = bazi_province_first_prefecture(hebei);
+    assert(bazi_province_prefecture_count(hebei) == 11);
+    assert(strcmp(bazi_prefecture_name(hebei_first), "保定") == 0);
+    assert(strcmp(bazi_prefecture_name(hebei_first + 1), "沧州") == 0);
+    uint16_t shijiazhuang = hebei_first;
+    while (shijiazhuang < hebei_first + bazi_province_prefecture_count(hebei) &&
+           strcmp(bazi_prefecture_name(shijiazhuang), "石家庄") != 0) ++shijiazhuang;
+    assert(shijiazhuang < hebei_first + bazi_province_prefecture_count(hebei));
+    assert(strcmp(bazi_prefecture_name(shijiazhuang), "石家庄") == 0);
+    assert(bazi_prefecture_city_count(shijiazhuang) == 23);
+    assert(bazi_city_province(bazi_prefecture_first_city(shijiazhuang)) == hebei);
+    assert(bazi_city_prefecture(bazi_prefecture_first_city(shijiazhuang)) == shijiazhuang);
+    assert(bazi_city_province(bazi_city_count() - 1) == zhejiang);
+
+    const uint16_t default_city = bazi_default_city_id();
+    assert(strcmp(bazi_city_name(default_city), "北京") == 0);
+    assert(bazi_city_province(default_city) ==
+           bazi_prefecture_province(bazi_city_prefecture(default_city)));
+    const uint16_t beijing = bazi_city_prefecture(default_city);
+    assert(strcmp(bazi_prefecture_name(beijing), "北京") == 0);
+    assert(bazi_prefecture_city_count(beijing) == 17);
+    const uint16_t beijing_first = bazi_prefecture_first_city(beijing);
+    assert(strcmp(bazi_city_name(beijing_first), "北京") == 0);
+    assert(strcmp(bazi_city_name(beijing_first + 1), "昌平") == 0);
+    assert(strcmp(bazi_city_name(beijing_first + 2), "朝阳") == 0);
+    assert(strcmp(bazi_city_name(beijing_first + 16), "延庆") == 0);
+
     assert(bazi_minute_step(59, 1) == 0);
     assert(bazi_minute_step(0, -1) == 59);
     assert(bazi_minute_step(41, 0) == 41);

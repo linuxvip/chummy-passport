@@ -55,6 +55,7 @@ lv_obj_t *s_screen = nullptr;
 ui_pixel_battery_t s_battery{};
 lv_obj_t *s_wifi_bars[3] = {nullptr, nullptr, nullptr};
 lv_obj_t *s_date = nullptr;
+lv_obj_t *s_location = nullptr;
 lv_obj_t *s_meta = nullptr;
 lv_obj_t *s_method = nullptr;
 lv_obj_t *s_stems[4] = {};
@@ -81,6 +82,9 @@ uint8_t s_flow_row = 0;
 uint8_t s_editor_selected = 0;
 uint8_t s_editor_segment = 0;
 bool s_editor_editing = false;
+uint8_t s_city_province = 0;
+uint16_t s_city_prefecture = 0;
+uint16_t s_city_choice = 0;
 char s_editor_message[64] = {};
 uint8_t s_current_luck = 0;
 uint8_t s_current_flow_row = 0;
@@ -145,6 +149,14 @@ void ganzhi_text(bazi_ganzhi_t value, char out[7]) {
                   bazi_branch_text(value.branch));
 }
 
+void location_text(uint16_t city_id, char *out, size_t capacity) {
+    const uint16_t prefecture = bazi_city_prefecture(city_id);
+    std::snprintf(out, capacity, "%s-%s-%s",
+                  bazi_province_name(bazi_city_province(city_id)),
+                  bazi_prefecture_name(prefecture),
+                  bazi_city_name(city_id));
+}
+
 bool local_date(int *year, int *month, int *day) {
     time_t now = time(nullptr);
     if (now < 1700000000) return false;
@@ -168,14 +180,13 @@ void default_birth(bazi_birth_t *birth) {
         .zi_rule = settings_get_late_zi() ? BAZI_ZI_LATE : BAZI_ZI_EARLY,
         .time_mode = BAZI_TIME_TRUE_SOLAR,
         .lunar_leap = 0,
-        .city_id = 0,
-        .reserved = 0,
+        .city_id = bazi_default_city_id(),
         .year = (int16_t)year,
         .month = (uint8_t)month,
         .day = (uint8_t)day,
         .hour = 12,
         .minute = 0,
-        .longitude_e4 = bazi_city_longitude_e4(0),
+        .longitude_e4 = bazi_city_longitude_e4(bazi_default_city_id()),
     };
 }
 
@@ -305,14 +316,15 @@ void build_chart() {
     s_date = label(s_screen, "", &lv_font_montserrat_14, UI_TEXT, 12, 32, 160, 16);
     s_method = label(s_screen, "", &ganzhi_font_12, UI_ACCENT, 174, 34, 54, 14,
                      LV_TEXT_ALIGN_RIGHT);
-    s_meta = label(s_screen, "", &buddy_font_16, UI_TEXT_DIM, 12, 48, 216, 18);
+    s_location = label(s_screen, "", &buddy_font_16, UI_TEXT_DIM, 12, 48, 216, 18);
+    s_meta = label(s_screen, "", &buddy_font_16, UI_TEXT_DIM, 12, 65, 216, 16);
 
     for (int col = 0; col < 4; ++col) {
         const int x = 12 + col * 54;
         s_stems[col] = label(s_screen, "", &ganzhi_font_20, UI_TEXT,
-                             x, 74, 54, 24, LV_TEXT_ALIGN_CENTER);
+                             x, 82, 54, 22, LV_TEXT_ALIGN_CENTER);
         s_branches[col] = label(s_screen, "", &ganzhi_font_20, UI_TEXT,
-                                x, 100, 54, 24, LV_TEXT_ALIGN_CENTER);
+                                x, 106, 54, 22, LV_TEXT_ALIGN_CENTER);
     }
     s_luck_header_left = label(s_screen, "", &ganzhi_font_12, UI_TEXT_DIM,
                                12, 132, 144, 14);
@@ -369,14 +381,19 @@ void build_chart() {
                   s_chart.solar_hour, s_chart.solar_minute);
     set_text(s_date, text);
     set_text(s_method, s_birth.time_mode == BAZI_TIME_TRUE_SOLAR ? "真太阳时" : "标准时");
-    std::snprintf(text, sizeof(text), "%s  男  农历%s%s月%s",
-                  bazi_city_name(s_birth.city_id),
+    char location[64];
+    location_text(s_birth.city_id, location, sizeof(location));
+    lv_point_t location_size{};
+    lv_text_get_size(&location_size, location, &buddy_font_16, 0, 0,
+                     LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    set_text(s_location, location_size.x <= 216
+        ? location : bazi_province_name(bazi_city_province(s_birth.city_id)));
+    std::snprintf(text, sizeof(text), "男  农历%s%s月%s",
                   s_chart.lunar_month_leap ? "闰" : "",
                   kMonthNames[s_chart.lunar_month],
                   kDayNames[s_chart.lunar_day]);
     if (s_birth.sex == BAZI_SEX_FEMALE)
-        std::snprintf(text, sizeof(text), "%s  女  农历%s%s月%s",
-                      bazi_city_name(s_birth.city_id),
+        std::snprintf(text, sizeof(text), "女  农历%s%s月%s",
                       s_chart.lunar_month_leap ? "闰" : "",
                       kMonthNames[s_chart.lunar_month],
                       kDayNames[s_chart.lunar_day]);
@@ -556,10 +573,19 @@ void refresh_editor() {
         lv_obj_set_size(s_time_mark, kTimePartW[s_editor_segment], 2);
     }
 
-    set_text(s_editor_values[(uint8_t)Field::City],
-             bazi_city_name(s_birth.city_id));
     const bool city_focused = selected == (uint8_t)Field::City;
     const bool city_editing = city_focused && s_editor_editing;
+    const uint8_t city_level = city_editing ? s_editor_segment : 3;
+    const bool choosing_province = city_level == 0;
+    const bool choosing_prefecture = city_level == 1;
+    set_text(s_editor_names[(uint8_t)Field::City],
+             choosing_province ? "省份"
+                 : choosing_prefecture ? "城市"
+                 : city_editing ? "区县" : "出生地");
+    set_text(s_editor_values[(uint8_t)Field::City],
+             choosing_province ? bazi_province_name(s_city_province)
+             : choosing_prefecture ? bazi_prefecture_name(s_city_prefecture)
+                               : bazi_city_name(s_birth.city_id));
     ui_pixel_text_color(s_editor_values[(uint8_t)Field::City],
                         city_focused ? UI_ACCENT : UI_TEXT);
     for (lv_obj_t *arrow : s_city_arrows)
@@ -568,8 +594,13 @@ void refresh_editor() {
     uint32_t footer_color = UI_TEXT_DIM;
     const char *hint = "上下选择 · 确定切换";
     if (s_editor_editing) {
-        hint = selected == (uint8_t)Field::City
-            ? "上下调整 · 确定完成" : "上下调整 · 确定下一段";
+        if (selected == (uint8_t)Field::City) {
+            hint = choosing_province ? "上下选省份 · 确定进入"
+                 : choosing_prefecture ? "上下选城市 · 确定选县"
+                 : "上下选区县 · 确定完成";
+        } else {
+            hint = "上下调整 · 确定下一段";
+        }
     } else if (selected == (uint8_t)Field::Calculate) {
         hint = "确定排盘";
     }
@@ -625,12 +656,13 @@ void build_editor() {
     section_header("地点与校正", 180, 80);
 
     row = editor_row((uint8_t)Field::City, "出生地");
+    lv_obj_set_size(s_editor_names[(uint8_t)Field::City], 54, 20);
     s_city_arrows[0] = label(row, "<", &buddy_font_16, UI_TEXT_DIM,
-                             114, 2, 12, 20, LV_TEXT_ALIGN_CENTER);
+                             66, 2, 12, 20, LV_TEXT_ALIGN_CENTER);
     s_editor_values[(uint8_t)Field::City] = label(
-        row, "", &buddy_font_16, UI_TEXT, 126, 2, 72, 20, LV_TEXT_ALIGN_CENTER);
+        row, "", &buddy_font_16, UI_TEXT, 82, 2, 118, 20, LV_TEXT_ALIGN_CENTER);
     s_city_arrows[1] = label(row, ">", &buddy_font_16, UI_TEXT_DIM,
-                             200, 2, 12, 20, LV_TEXT_ALIGN_CENTER);
+                             204, 2, 12, 20, LV_TEXT_ALIGN_CENTER);
 
     editor_row((uint8_t)Field::TimeMode, "时间制");
     editor_chip((uint8_t)Field::TimeMode, 0, "标准时", 74, 58);
@@ -661,7 +693,7 @@ void close_screen() {
     }
     s_battery = {};
     s_wifi_bars[0] = s_wifi_bars[1] = s_wifi_bars[2] = nullptr;
-    s_date = s_meta = s_method = nullptr;
+    s_date = s_location = s_meta = s_method = nullptr;
     for (int i = 0; i < 4; ++i) {
         s_stems[i] = s_branches[i] = nullptr;
     }
@@ -745,12 +777,39 @@ void adjust_time(int delta) {
         s_birth.minute = bazi_minute_step(s_birth.minute, delta);
 }
 
-void adjust_city(int delta) {
-    int city = (int)s_birth.city_id + delta;
-    if (city < 0) city = bazi_city_count() - 1;
-    if (city >= bazi_city_count()) city = 0;
-    s_birth.city_id = (uint8_t)city;
+void select_city(uint16_t city) {
+    s_city_choice = city;
+    s_birth.city_id = city;
     s_birth.longitude_e4 = bazi_city_longitude_e4(s_birth.city_id);
+}
+
+void adjust_province(int delta) {
+    const int count = bazi_province_count();
+    int province = (int)s_city_province + delta;
+    if (province < 0) province = count - 1;
+    if (province >= count) province = 0;
+    s_city_province = (uint8_t)province;
+    s_city_prefecture = bazi_province_first_prefecture(s_city_province);
+    select_city(bazi_prefecture_first_city(s_city_prefecture));
+}
+
+void adjust_prefecture(int delta) {
+    const int first = bazi_province_first_prefecture(s_city_province);
+    const int count = bazi_province_prefecture_count(s_city_province);
+    int prefecture = (int)s_city_prefecture - first + delta;
+    if (prefecture < 0) prefecture = count - 1;
+    if (prefecture >= count) prefecture = 0;
+    s_city_prefecture = (uint16_t)(first + prefecture);
+    select_city(bazi_prefecture_first_city(s_city_prefecture));
+}
+
+void adjust_city(int delta) {
+    const int first = bazi_prefecture_first_city(s_city_prefecture);
+    const int count = bazi_prefecture_city_count(s_city_prefecture);
+    int city = (int)s_city_choice - first + delta;
+    if (city < 0) city = count - 1;
+    if (city >= count) city = 0;
+    select_city((uint16_t)(first + city));
 }
 
 void adjust_active_field(int delta) {
@@ -762,7 +821,9 @@ void adjust_active_field(int delta) {
     } else if (field == Field::Time) {
         adjust_time(delta);
     } else if (field == Field::City) {
-        adjust_city(delta);
+        if (s_editor_segment == 0) adjust_province(delta);
+        else if (s_editor_segment == 1) adjust_prefecture(delta);
+        else adjust_city(delta);
     }
 }
 
@@ -785,6 +846,10 @@ void advance_editor_segment() {
         ++s_editor_segment;
         return;
     }
+    if (field == Field::City && s_editor_segment < 2) {
+        ++s_editor_segment;
+        return;
+    }
     s_editor_editing = false;
     s_editor_segment = 0;
     move_editor(1);
@@ -801,7 +866,13 @@ void activate_editor_field(Field field) {
             break;
         case Field::Date:
         case Field::Time:
+            s_editor_editing = true;
+            s_editor_segment = 0;
+            break;
         case Field::City:
+            s_city_province = bazi_city_province(s_birth.city_id);
+            s_city_prefecture = bazi_city_prefecture(s_birth.city_id);
+            s_city_choice = s_birth.city_id;
             s_editor_editing = true;
             s_editor_segment = 0;
             break;

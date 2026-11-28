@@ -25,4 +25,35 @@ zhuhai = next(r for r in rows if r[1]=='珠海' and r[4]=='广东')
 assert zhuhai[2:4] == [22.2707,113.5767] and zhuhai[5]=='珠海'
 chongqing = next(r for r in rows if r[1]=='重庆')
 assert chongqing[2:4] == [29.563,106.5516]
+bazi_catalog = (ROOT / 'main/apps/bazi/bazi_cities.inc').read_text('utf-8')
+assert f'#define BAZI_CITY_COUNT {len(rows)}u' in bazi_catalog
+assert '#define BAZI_PROVINCE_COUNT 34u' in bazi_catalog
+assert '#define BAZI_PREFECTURE_COUNT 369u' in bazi_catalog
+city_section = bazi_catalog.split('static const char kCityNameData[] =', 1)[1].split(
+    'static const uint16_t kCityNameOffset', 1)[0]
+assert sum(1 for line in city_section.splitlines() if line.startswith('    "') and line.endswith('\\0"')) == len(rows)
+
+pinyin = json.loads((ROOT / 'third_party/china-cities/pinyin_order.json').read_text('utf-8'))['keys']
+def pinyin_key(name):
+    return pinyin[name], name
+
+def embedded_strings(start, end):
+    section = bazi_catalog.split(start, 1)[1].split(end, 1)[0]
+    return [value.removesuffix(r'\0')
+            for value in re.findall(r'^\s*"([^"]*)",?$', section, re.M)]
+
+provinces = sorted({r[4] for r in rows}, key=pinyin_key)
+assert embedded_strings('static const char *const kProvinceNames', '};') == provinces
+expected_prefectures = []
+expected_cities = []
+for province in provinces:
+    groups = {}
+    for row in rows:
+        if row[4] == province:
+            groups.setdefault(row[5], []).append(row)
+    for prefecture in sorted(groups, key=pinyin_key):
+        expected_prefectures.append(prefecture)
+        expected_cities.extend(sorted((row[1] for row in groups[prefecture]), key=pinyin_key))
+assert embedded_strings('static const char kPrefectureNameData', ';') == expected_prefectures
+assert embedded_strings('static const char kCityNameData', ';') == expected_cities
 print(f'Offline catalog: {len(rows)} places, all coordinates/ids/profile bounds and city glyphs: PASS')
