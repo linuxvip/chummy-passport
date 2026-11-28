@@ -47,6 +47,7 @@ idf_component_register(
         "fonts/calendar_font_9.c"
         "fonts/liuyao_font_12.c"
         "fonts/liuyao_title_20.c"
+        "fonts/liuyao_hidden_font_9.c"
         "fonts/ui_font_20.c"
         "fonts/ui_digits_32.c"
         "apps/radio/app_radio.cc"

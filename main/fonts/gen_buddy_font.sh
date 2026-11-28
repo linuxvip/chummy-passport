@@ -9,6 +9,9 @@ CITY_SYMBOLS_FILE="$PROJ/main/fonts/city_symbols.txt"
 # Common 2nd-level characters, chat particles and punctuation for spoken replies
 # (selection recorded in docs/font-expand-20261108.md).
 CHAT_SYMBOLS_FILE="$PROJ/main/fonts/buddy_16_chat_symbols.txt"
+# Liuyao core terms that may be passed through body-font labels, including
+# palace names, palace states and hexagram names not covered by GB2312.
+LIUYAO_SYMBOLS_FILE="$PROJ/main/fonts/buddy_16_liuyao_symbols.txt"
 OUT="$PROJ/main/fonts/buddy_font_16.c"
 
 echo "=== Generating buddy_font_16.c ==="
@@ -20,7 +23,8 @@ BASE_SYMBOLS=$(cat "$SYMBOLS_FILE")
 NAME_SYMBOLS=$(cat "$NAME_SYMBOLS_FILE")
 CITY_SYMBOLS=$(cat "$CITY_SYMBOLS_FILE")
 CHAT_SYMBOLS=$(cat "$CHAT_SYMBOLS_FILE")
-SYMBOLS="${BASE_SYMBOLS}${NAME_SYMBOLS}${CITY_SYMBOLS}${CHAT_SYMBOLS}"
+LIUYAO_SYMBOLS=$(cat "$LIUYAO_SYMBOLS_FILE")
+SYMBOLS="${BASE_SYMBOLS}${NAME_SYMBOLS}${CITY_SYMBOLS}${CHAT_SYMBOLS}${LIUYAO_SYMBOLS}"
 
 npx --yes lv_font_conv \
   --font "$OTF" \
@@ -29,5 +33,7 @@ npx --yes lv_font_conv \
   --size 16 --bpp 2 --format lvgl --no-compress --no-prefilter --no-kerning \
   --lv-include lvgl.h --lv-font-name buddy_font_16 \
   -o "$OUT"
+
+perl -0777 -pi -e 's/\n+\z/\n/' "$OUT"
 
 echo "Generated buddy_font_16.c successfully: $(ls -lh "$OUT")"

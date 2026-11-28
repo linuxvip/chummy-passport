@@ -14,6 +14,7 @@ extern "C" {
 typedef enum {
     LIUYAO_METHOD_TIME = 0,
     LIUYAO_METHOD_MANUAL = 1,
+    LIUYAO_METHOD_SPECIFIED = 2,
 } liuyao_method_t;
 
 typedef enum {
@@ -142,6 +143,7 @@ const char *liuyao_relative_text(uint8_t relative);
 const char *liuyao_spirit_text(uint8_t spirit);
 const char *liuyao_element_text(uint8_t element);
 const char *liuyao_palace_state_text(uint8_t palace_index);
+uint8_t liuyao_palace_hex_id(uint8_t palace_index, uint8_t palace_position);
 
 #ifdef __cplusplus
 }

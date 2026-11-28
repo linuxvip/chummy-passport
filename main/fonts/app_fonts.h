@@ -38,9 +38,11 @@ LV_FONT_DECLARE(ui_font_20);
 // copied from LVGL's built-in font by tools/gen_digit_font.py.
 LV_FONT_DECLARE(ui_digits_32);
 // Liuyao chart terminology and hexagram names. The 12px face is the compact
-// two-hexagram table; the 20px face emphasizes the centered gua names.
+// two-hexagram table; the 20px face emphasizes the centered gua names. The
+// 9px face adds hidden-god annotations beneath their host line.
 LV_FONT_DECLARE(liuyao_font_12);
 LV_FONT_DECLARE(liuyao_title_20);
+LV_FONT_DECLARE(liuyao_hidden_font_9);
 
 #ifdef __cplusplus
 }

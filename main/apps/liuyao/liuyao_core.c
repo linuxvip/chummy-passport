@@ -265,7 +265,8 @@ uint8_t liuyao_minute_step(uint8_t minute, int delta) {
 bool liuyao_input_valid(const liuyao_input_t *input) {
     if (!input) return false;
     if (input->method != LIUYAO_METHOD_TIME &&
-        input->method != LIUYAO_METHOD_MANUAL) return false;
+        input->method != LIUYAO_METHOD_MANUAL &&
+        input->method != LIUYAO_METHOD_SPECIFIED) return false;
     if (input->time_mode != BAZI_TIME_STANDARD &&
         input->time_mode != BAZI_TIME_TRUE_SOLAR) return false;
     if (input->zi_rule != BAZI_ZI_EARLY && input->zi_rule != BAZI_ZI_LATE) return false;
@@ -273,7 +274,8 @@ bool liuyao_input_valid(const liuyao_input_t *input) {
         input->month < 1 || input->month > 12 ||
         input->day < 1 || input->day > liuyao_input_max_day(input->year, input->month) ||
         input->hour > 23 || input->minute > 59) return false;
-    if (input->method == LIUYAO_METHOD_MANUAL) {
+    if (input->method == LIUYAO_METHOD_MANUAL ||
+        input->method == LIUYAO_METHOD_SPECIFIED) {
         for (uint8_t i = 0; i < LIUYAO_LINE_COUNT; ++i) {
             if (input->line_values[i] < 6 || input->line_values[i] > 9)
                 return false;
@@ -368,7 +370,8 @@ bool liuyao_chart_create(const liuyao_input_t *input, liuyao_chart_t *chart) {
     chart->hour_branch = almanac.hour_branch;
     set_empty_branches(chart->day_stem, chart->day_branch, chart->empty_branch);
 
-    if (input->method == LIUYAO_METHOD_MANUAL) {
+    if (input->method == LIUYAO_METHOD_MANUAL ||
+        input->method == LIUYAO_METHOD_SPECIFIED) {
         uint8_t bits = 0;
         uint8_t mask = 0;
         for (uint8_t i = 0; i < LIUYAO_LINE_COUNT; ++i) {
@@ -458,4 +461,9 @@ const char *liuyao_element_text(uint8_t element) {
 
 const char *liuyao_palace_state_text(uint8_t palace_index) {
     return palace_index < 8 ? kPalaceStateNames[palace_index] : "";
+}
+
+uint8_t liuyao_palace_hex_id(uint8_t palace_index, uint8_t palace_position) {
+    return palace_index < 8 && palace_position < 8 ?
+        kPalaceHex[palace_index][palace_position] : 0;
 }

@@ -88,6 +88,54 @@ static void test_manual_method(void) {
     for (uint8_t i = 0; i < 6; ++i) assert(chart.lines[i].moving && !chart.lines[i].yang);
 }
 
+static void test_hidden_lines(void) {
+    liuyao_input_t input = base_input(LIUYAO_METHOD_MANUAL);
+    liuyao_chart_t chart;
+    for (uint8_t id = 0; id < 64; ++id) {
+        for (uint8_t i = 0; i < 6; ++i)
+            input.line_values[i] = (id & (1U << i)) ? 7 : 8;
+        assert(liuyao_chart_create(&input, &chart));
+        assert(chart.original_id == id);
+        uint8_t total = 0;
+        for (uint8_t i = 0; i < 6; ++i) {
+            assert(chart.lines[i].hidden_count <= 1);
+            total += chart.lines[i].hidden_count;
+        }
+        assert(total <= 2);
+    }
+}
+
+static void test_specified_method(void) {
+    liuyao_input_t input = base_input(LIUYAO_METHOD_SPECIFIED);
+    const uint8_t specified[6] = {7, 8, 9, 6, 7, 8};
+    memcpy(input.line_values, specified, sizeof(specified));
+    liuyao_chart_t chart;
+    assert(liuyao_chart_create(&input, &chart));
+    assert(chart.original_id == 21);
+    assert(chart.changed_id == 25);
+    assert(chart.moving_mask == 0x0C);
+}
+
+static void test_palace_catalog(void) {
+    uint8_t seen[64] = {};
+    for (uint8_t palace = 0; palace < 8; ++palace) {
+        for (uint8_t position = 0; position < 8; ++position) {
+            const uint8_t id = liuyao_palace_hex_id(palace, position);
+            assert(id < 64);
+            assert(!seen[id]);
+            seen[id] = 1;
+
+            liuyao_input_t input = base_input(LIUYAO_METHOD_SPECIFIED);
+            for (uint8_t line = 0; line < 6; ++line)
+                input.line_values[line] = (id & (1U << line)) ? 7 : 8;
+            liuyao_chart_t chart;
+            assert(liuyao_chart_create(&input, &chart));
+            assert(chart.palace == palace);
+            assert(chart.palace_index == position);
+        }
+    }
+}
+
 static void test_validation_and_boundaries(void) {
     liuyao_input_t manual = base_input(LIUYAO_METHOD_MANUAL);
     liuyao_chart_t chart;
@@ -100,7 +148,7 @@ static void test_validation_and_boundaries(void) {
     bad[0] = 10;
     memcpy(manual.line_values, bad, sizeof(bad));
     assert(!liuyao_chart_create(&manual, &chart));
-    manual.method = 2;
+    manual.method = 3;
     memcpy(manual.line_values, good, sizeof(good));
     assert(!liuyao_chart_create(&manual, &chart));
 
@@ -144,6 +192,9 @@ static void test_validation_and_boundaries(void) {
 int main(void) {
     test_time_method();
     test_manual_method();
+    test_hidden_lines();
+    test_specified_method();
+    test_palace_catalog();
     test_validation_and_boundaries();
     puts("liuyao core: PASS");
     return 0;

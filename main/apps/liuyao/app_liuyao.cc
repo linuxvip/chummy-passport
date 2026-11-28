@@ -54,6 +54,7 @@ void set_landscape(bool landscape) {
 enum class Mode : uint8_t {
     Method,
     Shake,
+    Specified,
     Chart,
     Meaning,
 };
@@ -73,9 +74,11 @@ uint8_t s_pending_faces[kCoinCount] = {};
 bool s_shaking = false;
 uint8_t s_shake_ticks = 0;
 lv_timer_t *s_shake_timer = nullptr;
+uint8_t s_spec_focus = 0;
+uint8_t s_spec_line_values[LIUYAO_LINE_COUNT] = {7, 7, 7, 7, 7, 7};
 
 lv_obj_t *s_screen = nullptr;
-lv_obj_t *s_method_rows[2] = {};
+lv_obj_t *s_method_rows[3] = {};
 lv_obj_t *s_coins[kCoinCount] = {};
 lv_obj_t *s_coin_inner[kCoinCount] = {};
 lv_obj_t *s_coin_faces[kCoinCount] = {};
@@ -89,6 +92,17 @@ lv_obj_t *s_row_yang[LIUYAO_LINE_COUNT] = {};
 lv_obj_t *s_row_yin_left[LIUYAO_LINE_COUNT] = {};
 lv_obj_t *s_row_yin_right[LIUYAO_LINE_COUNT] = {};
 lv_obj_t *s_row_current[LIUYAO_LINE_COUNT] = {};
+lv_obj_t *s_spec_rows[LIUYAO_LINE_COUNT] = {};
+lv_obj_t *s_spec_names[LIUYAO_LINE_COUNT] = {};
+lv_obj_t *s_spec_values[LIUYAO_LINE_COUNT] = {};
+lv_obj_t *s_spec_markers[LIUYAO_LINE_COUNT] = {};
+lv_obj_t *s_spec_edit_hints[LIUYAO_LINE_COUNT] = {};
+lv_obj_t *s_spec_yang[LIUYAO_LINE_COUNT] = {};
+lv_obj_t *s_spec_yin_left[LIUYAO_LINE_COUNT] = {};
+lv_obj_t *s_spec_yin_right[LIUYAO_LINE_COUNT] = {};
+lv_obj_t *s_spec_action_row = nullptr;
+lv_obj_t *s_spec_palace = nullptr;
+lv_obj_t *s_spec_hex = nullptr;
 lv_obj_t *s_band_meta = nullptr;
 lv_obj_t *s_status_left = nullptr;
 lv_obj_t *s_status_right = nullptr;
@@ -227,6 +241,17 @@ void close_screen(void) {
     std::memset(s_row_yin_left, 0, sizeof(s_row_yin_left));
     std::memset(s_row_yin_right, 0, sizeof(s_row_yin_right));
     std::memset(s_row_current, 0, sizeof(s_row_current));
+    std::memset(s_spec_rows, 0, sizeof(s_spec_rows));
+    std::memset(s_spec_names, 0, sizeof(s_spec_names));
+    std::memset(s_spec_values, 0, sizeof(s_spec_values));
+    std::memset(s_spec_markers, 0, sizeof(s_spec_markers));
+    std::memset(s_spec_edit_hints, 0, sizeof(s_spec_edit_hints));
+    std::memset(s_spec_yang, 0, sizeof(s_spec_yang));
+    std::memset(s_spec_yin_left, 0, sizeof(s_spec_yin_left));
+    std::memset(s_spec_yin_right, 0, sizeof(s_spec_yin_right));
+    s_spec_action_row = nullptr;
+    s_spec_palace = nullptr;
+    s_spec_hex = nullptr;
     s_band_meta = s_status_left = s_status_right = nullptr;
     s_footer_primary = s_footer_secondary = nullptr;
     s_battery = {};
@@ -372,6 +397,7 @@ bool create_manual_chart(void) {
 }
 
 void build_shake(void);
+void build_specified(void);
 void build_chart(void);
 void build_meaning(void);
 
@@ -382,8 +408,18 @@ void open_manual(void) {
     build_shake();
 }
 
+void open_specified(void) {
+    reset_manual_state();
+    s_input.method = LIUYAO_METHOD_SPECIFIED;
+    s_time_ok = capture_manual_time();
+    s_spec_focus = 0;
+    for (uint8_t i = 0; i < LIUYAO_LINE_COUNT; ++i)
+        s_spec_line_values[i] = 7;
+    build_specified();
+}
+
 void refresh_method(void) {
-    for (uint8_t i = 0; i < 2; ++i) {
+    for (uint8_t i = 0; i < 3; ++i) {
         const bool selected = i == s_method_selected;
         ui_pixel_bg_color(s_method_rows[i],
                           selected ? UI_SURFACE_ALT : UI_SURFACE);
@@ -404,14 +440,18 @@ void build_method(void) {
     add_top_bar("六爻排盘-起卦方式");
     const bool tall = screen_height() > 240;
     const int width = screen_width() - 16;
-    for (uint8_t i = 0; i < 2; ++i) {
-        const int y = tall ? 96 + i * 58 : 72 + i * 50;
-        const int row_h = tall ? 48 : 40;
+    for (uint8_t i = 0; i < 3; ++i) {
+        const int y = tall ? 82 + i * 58 : 58 + i * 50;
+        const int row_h = tall ? 46 : 38;
         lv_obj_t *row = panel(s_screen, 8, y, width, row_h);
         s_method_rows[i] = row;
-        label(row, i == 0 ? "时间起卦" : "手动摇卦", &liuyao_title_20,
-              UI_TEXT, 12, tall ? 6 : 1, width - 24, 24);
-        label(row, i == 0 ? "当前时间直接起卦" : "三枚铜钱摇六次",
+        const char *name = i == 0 ? "时间起卦" :
+            i == 1 ? "手动摇卦" : "手工指定";
+        const char *desc = i == 0 ? "当前时间直接起卦" :
+            i == 1 ? "三枚铜钱摇六次" : "按宫选卦并指定动爻";
+        label(row, name, &liuyao_title_20,
+              UI_TEXT, 12, tall ? 4 : 0, width - 24, 24);
+        label(row, desc,
               &liuyao_font_12, UI_TEXT_DIM, 12, tall ? 30 : 24,
               width - 24, 15);
     }
@@ -712,6 +752,183 @@ void build_shake(void) {
     lv_screen_load(s_screen);
 }
 
+uint8_t specified_hex_id(void) {
+    uint8_t id = 0;
+    for (uint8_t i = 0; i < LIUYAO_LINE_COUNT; ++i) {
+        const uint8_t value = s_spec_line_values[i];
+        if (value == 7 || value == 9) id |= (uint8_t)(1U << i);
+    }
+    return id;
+}
+
+uint8_t specified_palace_index(void) {
+    const uint8_t id = specified_hex_id();
+    for (uint8_t palace = 0; palace < 8; ++palace) {
+        for (uint8_t position = 0; position < 8; ++position) {
+            if (liuyao_palace_hex_id(palace, position) == id)
+                return palace;
+        }
+    }
+    return 0;
+}
+
+void refresh_specified(void) {
+    const uint8_t palace = specified_palace_index();
+    set_text(s_spec_palace, liuyao_palace_name(palace));
+    set_text(s_spec_hex, liuyao_hex_name(specified_hex_id()));
+
+    for (uint8_t slot = 0; slot < LIUYAO_LINE_COUNT; ++slot) {
+        const uint8_t visual = LIUYAO_LINE_COUNT - 1 - slot;
+        const uint8_t value = s_spec_line_values[visual];
+        const bool selected = s_spec_focus < LIUYAO_LINE_COUNT &&
+                              visual == s_spec_focus;
+        ui_pixel_bg_color(s_spec_rows[slot],
+                          selected ? UI_SURFACE_ALT : UI_SURFACE);
+        lv_obj_set_style_border_color(s_spec_rows[slot],
+            lv_color_hex(selected ? UI_ACCENT : UI_BORDER), 0);
+        lv_obj_set_style_border_width(s_spec_rows[slot], selected ? 2 : 1, 0);
+        lv_obj_set_style_border_side(s_spec_rows[slot], LV_BORDER_SIDE_LEFT, 0);
+
+        set_text(s_spec_names[slot], line_name(visual));
+        set_text(s_spec_values[slot], value_name(value));
+        set_text(s_spec_markers[slot],
+                 value == 9 ? "O" : (value == 6 ? "X" : ""));
+        set_text(s_spec_edit_hints[slot], selected ? "确定切换" : "");
+        const bool yang = value == 7 || value == 9;
+        lv_obj_set_flag(s_spec_yang[slot], LV_OBJ_FLAG_HIDDEN, !yang);
+        lv_obj_set_flag(s_spec_yin_left[slot], LV_OBJ_FLAG_HIDDEN, yang);
+            lv_obj_set_flag(s_spec_yin_right[slot], LV_OBJ_FLAG_HIDDEN, yang);
+    }
+    const bool action_selected = s_spec_focus == LIUYAO_LINE_COUNT;
+    ui_pixel_bg_color(s_spec_action_row,
+                      action_selected ? UI_SURFACE_ALT : UI_SURFACE);
+    lv_obj_set_style_border_color(s_spec_action_row,
+        lv_color_hex(action_selected ? UI_ACCENT : UI_BORDER), 0);
+    lv_obj_set_style_border_width(s_spec_action_row,
+                                  action_selected ? 2 : 1, 0);
+    if (s_band_meta) {
+        set_text(s_band_meta, action_selected ? "完成排盘" :
+                                      line_name(s_spec_focus));
+    }
+    if (!s_time_ok) {
+        set_text(s_footer_primary, "时间未同步，请稍后重试");
+    } else {
+        set_text(s_footer_primary, action_selected ?
+            "上下选爻　确定排盘" : "上下选爻　确定切换");
+    }
+    set_text(s_footer_secondary, "长按确定返回");
+}
+
+void build_specified(void) {
+    close_screen();
+    s_mode = Mode::Specified;
+    set_landscape(false);
+    s_screen = lv_obj_create(nullptr);
+    ui_pixel_background(s_screen);
+    add_top_bar("六爻排盘-手工指定");
+    add_band("手工指定", line_name(s_spec_focus));
+
+    lv_obj_t *summary = panel(s_screen, 8, 56, 224, 36);
+    label(summary, "卦宫", &buddy_font_16, UI_WARNING, 5, 2, 34, 20);
+    s_spec_palace = label(summary, "", &buddy_font_16, UI_TEXT,
+                          40, 2, 54, 20, LV_TEXT_ALIGN_CENTER);
+    block(summary, 98, 0, 1, 34, UI_BORDER);
+    label(summary, "卦名", &buddy_font_16, UI_WARNING, 103, 2, 34, 20);
+    s_spec_hex = label(summary, "", &buddy_font_16, UI_TEXT,
+                       138, 2, 82, 20, LV_TEXT_ALIGN_CENTER);
+
+    lv_obj_t *box = panel(s_screen, 8, 98, 224, 168);
+    for (uint8_t slot = 0; slot < LIUYAO_LINE_COUNT; ++slot) {
+        lv_obj_t *row = lv_obj_create(box);
+        lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_pos(row, 1, 1 + slot * 22);
+        lv_obj_set_size(row, 222, 21);
+        lv_obj_set_style_radius(row, 0, 0);
+        lv_obj_set_style_pad_all(row, 0, 0);
+        lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(row, lv_color_hex(UI_SURFACE), 0);
+        lv_obj_set_style_border_width(row, 1, 0);
+        lv_obj_set_style_border_side(row, LV_BORDER_SIDE_LEFT, 0);
+        lv_obj_set_style_border_color(row, lv_color_hex(UI_BORDER), 0);
+        s_spec_rows[slot] = row;
+        s_spec_names[slot] = label(row, "", &buddy_font_16, UI_TEXT_DIM,
+                                   7, 0, 38, 20);
+        s_spec_yang[slot] = block(row, 46, 9, 28, 3, UI_TEXT);
+        s_spec_yin_left[slot] = block(row, 46, 9, 12, 3, UI_TEXT);
+        s_spec_yin_right[slot] = block(row, 62, 9, 12, 3, UI_TEXT);
+        s_spec_values[slot] = label(row, "", &buddy_font_16, UI_TEXT,
+                                    84, 0, 44, 20);
+        s_spec_markers[slot] = label(row, "", &buddy_font_16, UI_ACCENT,
+                                     130, 0, 20, 20, LV_TEXT_ALIGN_CENTER);
+        s_spec_edit_hints[slot] =
+            label(row, "", &liuyao_font_12, UI_ACCENT, 154, 3, 58, 15,
+                  LV_TEXT_ALIGN_RIGHT);
+    }
+    s_spec_action_row = lv_obj_create(box);
+    lv_obj_remove_flag(s_spec_action_row, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_pos(s_spec_action_row, 1, 134);
+    lv_obj_set_size(s_spec_action_row, 222, 31);
+    lv_obj_set_style_radius(s_spec_action_row, 0, 0);
+    lv_obj_set_style_pad_all(s_spec_action_row, 0, 0);
+    lv_obj_set_style_bg_opa(s_spec_action_row, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(s_spec_action_row, lv_color_hex(UI_SURFACE), 0);
+    lv_obj_set_style_border_width(s_spec_action_row, 1, 0);
+    lv_obj_set_style_border_side(s_spec_action_row, LV_BORDER_SIDE_LEFT, 0);
+    lv_obj_set_style_border_color(s_spec_action_row, lv_color_hex(UI_BORDER), 0);
+    label(s_spec_action_row, "完成排盘", &buddy_font_16, UI_ACCENT,
+          0, 5, 220, 20, LV_TEXT_ALIGN_CENTER);
+    add_footer("上下选爻　确定切换", "长按确定返回", 272);
+    lv_obj_set_style_text_align(s_footer_primary, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_align(s_footer_secondary, LV_TEXT_ALIGN_CENTER, 0);
+    refresh_specified();
+    lv_screen_load(s_screen);
+}
+
+void specified_key(uint8_t btn, app_btn_event_t event) {
+    if (event != BTN_EVT_CLICK) return;
+    if (btn != BSP_BTN_UP && btn != BSP_BTN_DOWN && btn != BSP_BTN_OK) return;
+
+    if (btn == BSP_BTN_OK) {
+        if (s_spec_focus < LIUYAO_LINE_COUNT) {
+            uint8_t &value = s_spec_line_values[s_spec_focus];
+            if (value == 7) value = 9;
+            else if (value == 9) value = 8;
+            else if (value == 8) value = 6;
+            else value = 7;
+            refresh_specified();
+            return;
+        }
+        s_input.method = LIUYAO_METHOD_SPECIFIED;
+        s_time_ok = capture_manual_time();
+        s_input.method = LIUYAO_METHOD_SPECIFIED;
+        std::memcpy(s_input.line_values, s_spec_line_values,
+                    sizeof(s_spec_line_values));
+        liuyao_chart_t chart;
+        if (!s_time_ok || !liuyao_chart_create(&s_input, &chart)) {
+            set_text(s_footer_primary,
+                     s_time_ok ? "历法数据未覆盖" : "时间未同步，请稍后重试");
+            return;
+        }
+        s_chart = chart;
+        s_chart_ready = true;
+        build_chart();
+        return;
+    }
+
+    if (btn == BSP_BTN_UP) {
+        if (s_spec_focus == LIUYAO_LINE_COUNT) s_spec_focus = 0;
+        else if (s_spec_focus == LIUYAO_LINE_COUNT - 1)
+            s_spec_focus = LIUYAO_LINE_COUNT;
+        else ++s_spec_focus;
+    } else {
+        if (s_spec_focus == LIUYAO_LINE_COUNT)
+            s_spec_focus = LIUYAO_LINE_COUNT - 1;
+        else if (s_spec_focus == 0) s_spec_focus = LIUYAO_LINE_COUNT;
+        else if (s_spec_focus <= LIUYAO_LINE_COUNT - 1) --s_spec_focus;
+    }
+    refresh_specified();
+}
+
 void shake_key(uint8_t btn, app_btn_event_t event) {
     if (event != BTN_EVT_CLICK || btn != BSP_BTN_OK) return;
     if (!s_time_ok) {
@@ -775,15 +992,55 @@ void add_hex_title(uint8_t left, const char *kind, const char *name) {
     (void)bold;
 }
 
-void add_chart_rows(void) {
+void add_single_hex_title(const char *name) {
+    label(s_screen, "本卦", &liuyao_font_12, UI_TEXT_DIM,
+          96, 90, 24, 24, LV_TEXT_ALIGN_CENTER);
+    lv_obj_t *text = label(s_screen, name, &liuyao_title_20, UI_TEXT,
+                           124, 90, 100, 24, LV_TEXT_ALIGN_CENTER);
+    lv_obj_t *bold = label(s_screen, name, &liuyao_title_20, UI_TEXT,
+                           125, 90, 100, 24, LV_TEXT_ALIGN_CENTER);
+    (void)text;
+    (void)bold;
+}
+
+void add_hidden_line(lv_obj_t *row, const liuyao_hidden_t &hidden) {
+    char text[24];
+    std::snprintf(text, sizeof(text), "%s%s%s",
+                  liuyao_relative_text(hidden.relative),
+                  bazi_stem_text(hidden.stem), bazi_branch_text(hidden.branch));
+    label(row, "伏", &liuyao_hidden_font_9, UI_WARNING,
+          20, 11, 11, 11, LV_TEXT_ALIGN_CENTER);
+    label(row, text, &liuyao_hidden_font_9,
+          element_color(bazi_element_of_branch(hidden.branch)),
+          31, 11, 70, 11);
+}
+
+void add_chart_rows(bool has_change) {
     char text[64];
+    constexpr int kRowsTop = 113;
+    constexpr int kRowsBottom = 231;
+    constexpr int kRowHeight = 17;
+    constexpr int kHiddenRowExtra = 6;
+    int rows_height = 0;
+    for (uint8_t i = 0; i < LIUYAO_LINE_COUNT; ++i) {
+        const uint8_t visual = LIUYAO_LINE_COUNT - 1 - i;
+        rows_height += kRowHeight +
+            (s_chart.lines[visual].hidden_count ? kHiddenRowExtra : 0);
+    }
+    int row_y = kRowsTop + (kRowsBottom - kRowsTop - rows_height) / 2;
+
     for (uint8_t i = 0; i < LIUYAO_LINE_COUNT; ++i) {
         const uint8_t visual = LIUYAO_LINE_COUNT - 1 - i;
         const liuyao_line_t &line = s_chart.lines[visual];
+        const int row_height = kRowHeight +
+            (line.hidden_count ? kHiddenRowExtra : 0);
+        const int row_x = has_change ? 8 : 52;
+        const int row_width = has_change ? 152 : 216;
         lv_obj_t *left = lv_obj_create(s_screen);
         lv_obj_remove_flag(left, LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_set_pos(left, 8, 115 + i * 19);
-        lv_obj_set_size(left, 152, 16);
+        lv_obj_add_flag(left, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
+        lv_obj_set_pos(left, row_x, row_y);
+        lv_obj_set_size(left, row_width, row_height);
         lv_obj_set_style_radius(left, 0, 0);
         lv_obj_set_style_pad_all(left, 0, 0);
         lv_obj_set_style_bg_opa(left, LV_OPA_TRANSP, 0);
@@ -794,22 +1051,33 @@ void add_chart_rows(void) {
         std::snprintf(text, sizeof(text), "%s%s%s",
                       liuyao_relative_text(line.relative),
                       bazi_stem_text(line.stem), bazi_branch_text(line.branch));
+        const int relative_width = has_change ? 50 : 60;
         label(left, text, &liuyao_font_12, element_color(line.element),
-              20, 0, 50, 15);
-        draw_hexline(left, 74, 6, line.yang, UI_TEXT);
+              20, 0, relative_width, 15);
+        const int line_x = has_change ? 74 : 94;
+        draw_hexline(left, line_x, 6, line.yang, UI_TEXT);
         const char *marker = marker_text(line);
-        label(left, marker, &liuyao_font_12, UI_ACCENT, 103, 0, 28, 15,
+        const int marker_x = has_change ? 103 : 126;
+        const int marker_width = has_change ? 28 : 36;
+        label(left, marker, &liuyao_font_12, UI_ACCENT,
+              marker_x, 0, marker_width, 15,
               LV_TEXT_ALIGN_CENTER);
         const char *position = visual + 1 == s_chart.shi ? "世" :
             (visual + 1 == s_chart.ying ? "应" : "");
-        label(left, position, &liuyao_font_12, UI_TEXT, 131, 0, 21, 15,
+        const int position_x = has_change ? 131 : 174;
+        const int position_width = has_change ? 21 : 28;
+        label(left, position, &liuyao_font_12, UI_TEXT,
+              position_x, 0, position_width, 15,
               LV_TEXT_ALIGN_CENTER);
 
-        if (!chart_has_change()) continue;
+        if (line.hidden_count) add_hidden_line(left, line.hidden[0]);
+        row_y += row_height;
+
+        if (!has_change) continue;
 
         lv_obj_t *right = lv_obj_create(s_screen);
         lv_obj_remove_flag(right, LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_set_pos(right, 161, 115 + i * 19);
+        lv_obj_set_pos(right, 161, row_y - row_height);
         lv_obj_set_size(right, 151, 16);
         lv_obj_set_style_radius(right, 0, 0);
         lv_obj_set_style_pad_all(right, 0, 0);
@@ -840,7 +1108,8 @@ void build_chart(void) {
     char title[32];
     std::snprintf(title, sizeof(title), "六爻排盘-%s",
                   s_input.method == LIUYAO_METHOD_MANUAL ?
-                  "手动摇卦" : "时间起卦");
+                  "手动摇卦" : (s_input.method == LIUYAO_METHOD_SPECIFIED ?
+                                "手工指定" : "时间起卦"));
     add_top_bar(title);
 
     lv_obj_t *meta = panel(s_screen, 8, 28, 304, 60);
@@ -879,17 +1148,17 @@ void build_chart(void) {
     label(meta, text, &buddy_font_16, UI_TEXT, 44, 40, 252, 20, LV_TEXT_ALIGN_CENTER);
 
     // The chart uses the full height; the old bottom hint row is gone.
+    const bool has_change = chart_has_change();
     lv_obj_t *sheet = panel(s_screen, 8, 89, 304, 143);
     (void)sheet;
-    block(s_screen, 160, 89, 1, 143, UI_BORDER);
-    add_hex_title(1, "本卦", liuyao_hex_name(s_chart.original_id));
-    if (chart_has_change()) {
+    if (has_change) {
+        block(s_screen, 160, 89, 1, 143, UI_BORDER);
+        add_hex_title(1, "本卦", liuyao_hex_name(s_chart.original_id));
         add_hex_title(0, "变卦", liuyao_hex_name(s_chart.changed_id));
     } else {
-        label(s_screen, "无动爻", &liuyao_title_20, UI_TEXT_DIM,
-              160, 90, 152, 24, LV_TEXT_ALIGN_CENTER);
+        add_single_hex_title(liuyao_hex_name(s_chart.original_id));
     }
-    add_chart_rows();
+    add_chart_rows(has_change);
     lv_screen_load(s_screen);
 }
 
@@ -912,6 +1181,24 @@ void meaning_column(uint8_t right, const char *kind, const char *name,
     (void)bold;
 }
 
+void meaning_single_column(const char *name, const char *meaning) {
+    lv_obj_t *box = panel(s_screen, 24, 34, 272, 172);
+    label(box, "本卦 无动爻", &buddy_font_16, UI_WARNING,
+          12, 2, 248, 22, LV_TEXT_ALIGN_CENTER);
+    lv_obj_t *title = label(box, name, &liuyao_title_20, UI_TEXT,
+                            12, 26, 248, 24, LV_TEXT_ALIGN_CENTER);
+    lv_obj_t *bold = label(box, name, &liuyao_title_20, UI_TEXT,
+                           13, 26, 248, 24, LV_TEXT_ALIGN_CENTER);
+    lv_obj_t *body = ui_pixel_label(box, meaning, &buddy_font_16, UI_TEXT);
+    lv_obj_set_pos(body, 12, 54);
+    lv_obj_set_size(body, 248, 112);
+    lv_label_set_long_mode(body, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_align(body, LV_TEXT_ALIGN_LEFT, 0);
+    lv_obj_set_style_text_line_space(body, 2, 0);
+    (void)title;
+    (void)bold;
+}
+
 void build_meaning(void) {
     close_screen();
     s_mode = Mode::Meaning;
@@ -919,14 +1206,14 @@ void build_meaning(void) {
     s_screen = lv_obj_create(nullptr);
     ui_pixel_background(s_screen);
     add_top_bar("六爻排盘-卦意");
-    meaning_column(0, "本卦", liuyao_hex_name(s_chart.original_id),
-                   liuyao_hex_explanation(s_chart.original_id));
     if (chart_has_change()) {
+        meaning_column(0, "本卦", liuyao_hex_name(s_chart.original_id),
+                       liuyao_hex_explanation(s_chart.original_id));
         meaning_column(1, "变卦", liuyao_hex_name(s_chart.changed_id),
                        liuyao_hex_explanation(s_chart.changed_id));
     } else {
-        label(s_screen, "无动爻", &liuyao_title_20, UI_TEXT_DIM,
-              164, 100, 148, 24, LV_TEXT_ALIGN_CENTER);
+        meaning_single_column(liuyao_hex_name(s_chart.original_id),
+                              liuyao_hex_explanation(s_chart.original_id));
     }
     add_footer("确定回盘  长按回盘", "", 214);
     lv_screen_load(s_screen);
@@ -979,20 +1266,23 @@ void on_key(uint8_t btn, app_btn_event_t event, uint16_t) {
                 if (btn == BSP_BTN_UP || btn == BSP_BTN_DOWN) {
                     int next = (int)s_method_selected +
                         (btn == BSP_BTN_DOWN ? 1 : -1);
-                    if (next < 0) next = 1;
-                    if (next > 1) next = 0;
+                    if (next < 0) next = 2;
+                    if (next > 2) next = 0;
                     s_method_selected = (uint8_t)next;
                     refresh_method();
                 } else if (btn == BSP_BTN_OK) {
                     if (s_method_selected == 0) {
                         cast_current_time();
-                    } else {
+                    } else if (s_method_selected == 1) {
                         open_manual();
+                    } else {
+                        open_specified();
                     }
                 }
             }
             break;
         case Mode::Shake: shake_key(btn, event); break;
+        case Mode::Specified: specified_key(btn, event); break;
         case Mode::Chart: chart_key(btn, event); break;
         case Mode::Meaning: meaning_key(btn, event); break;
     }
@@ -1015,8 +1305,12 @@ bool on_back(void) {
                 build_method();
             }
             break;
+        case Mode::Specified:
+            build_method();
+            break;
         case Mode::Chart:
             if (s_input.method == LIUYAO_METHOD_MANUAL) build_shake();
+            else if (s_input.method == LIUYAO_METHOD_SPECIFIED) build_specified();
             else build_method();
             break;
         case Mode::Meaning:
