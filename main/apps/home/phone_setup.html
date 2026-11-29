@@ -5,136 +5,185 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#f2f3ee">
+<meta name="description" content="连接设备热点后设置 Wi-Fi、个人资料和设备偏好。">
 <title>AI 护照 · 手机设置</title>
 <style>
-:root{--bg:#f2f3ee;--card:#fff;--ink:#16241c;--muted:#6b756d;--line:#e3e6de;--field:#f6f7f3;--green:#1f5c3f;--green-dark:#16472f;--tint:#e6efe6;--error:#a12c23;--r:16px;--r-s:12px;color-scheme:light}
-*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI","Microsoft YaHei",sans-serif;accent-color:var(--green);-webkit-font-smoothing:antialiased}
-::selection{background:#c5dec9}:focus-visible{outline:3px solid #4b8a62;outline-offset:2px}[hidden]{display:none!important}
+:root{--bg:#f2f3ee;--paper:#fbfcf8;--surface:#fff;--surface-2:#e8efe9;--ink:#16241c;--ink-2:#435048;--muted:#626e66;--line:#d8ded7;--field:#f6f7f3;--green:#1f5c3f;--green-dark:#16472f;--green-soft:#e6efe6;--gold:#c49a50;--error:#a12c23;--error-soft:#fff2ef;--r:20px;--r-s:12px;--focus:#2e7651;color-scheme:light}
+*{box-sizing:border-box}html,body{overflow-x:clip}html{-webkit-text-size-adjust:100%;min-height:100%}
+body{margin:0;min-height:100svh;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Source Han Sans SC","Segoe UI","Microsoft YaHei",sans-serif;accent-color:var(--green);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+::selection{background:#c5dec9;color:var(--ink)}:focus-visible{outline:3px solid var(--focus);outline-offset:2px}[hidden]{display:none!important}
 .vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.shell{max-width:480px;margin:auto;padding:max(18px,env(safe-area-inset-top)) 16px max(32px,env(safe-area-inset-bottom))}
-.brand{display:flex;align-items:center;gap:10px;font-weight:650;font-size:15px;letter-spacing:.02em}.brand svg{width:28px;height:28px;flex:none;shape-rendering:crispEdges}
-.steps{display:flex;list-style:none;padding:0;margin:0 0 0 auto;gap:6px}.steps li{width:22px;height:6px;border-radius:3px;background:var(--line);font-size:0;overflow:hidden}.steps li.done{background:#9cb8a2}.steps li[aria-current=step]{width:34px;background:var(--green)}
-h1{font-size:28px;line-height:1.25;letter-spacing:-.02em;font-weight:700;margin:28px 0 6px;text-wrap:balance}h1:focus{outline:none}
-.intro{color:var(--muted);font-size:14px;margin:0 0 20px}
+.shell{width:100%;max-width:430px;min-height:100svh;margin:auto;padding:max(16px,env(safe-area-inset-top)) 16px max(32px,env(safe-area-inset-bottom))}
+.app-head{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{display:flex;align-items:center;gap:8px;min-width:0;color:var(--ink);font-size:16px;font-weight:720;text-decoration:none}
+.brand-mark{display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--green);border-radius:9px;background:var(--paper);color:var(--green)}
+.brand svg{width:21px;height:21px;flex:none}
+.quiet-link{display:inline-flex;align-items:center;min-height:44px;padding:0 8px;border:0;background:none;color:var(--ink-2);font-size:14px;text-decoration:none;white-space:nowrap}.quiet-link:hover{color:var(--ink);text-decoration:underline;text-underline-offset:.2em}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:24px 0 0;padding:0;list-style:none}
+.steps li{position:relative;min-width:0;padding-top:12px;color:var(--muted);font-size:12px;line-height:1.35;white-space:nowrap}
+.steps li::before{content:"";position:absolute;inset:0 0 auto;height:3px;border-radius:999px;background:var(--line)}
+.steps li.done{color:var(--ink-2)}.steps li.done::before{background:var(--gold)}
+.steps li[aria-current=step]{color:var(--ink);font-weight:700}.steps li[aria-current=step]::before{background:var(--green)}
+.status-band{display:flex;align-items:center;gap:12px;margin-top:24px;padding:12px 16px;border-radius:var(--r-s);background:var(--green);color:#f8fbf7}
+.status-mark{display:grid;place-items:center;width:30px;height:30px;border:1px solid currentColor;border-radius:50%;flex:none}
+.status-mark svg{width:18px;height:18px}.status-copy{min-width:0}.status-copy strong{display:block;font-size:14px;line-height:1.35}.status-copy span{display:block;margin-top:2px;color:#dbe8de;font-size:12px;line-height:1.35}
+.hero-copy{margin-top:32px}.hero-copy h1{margin:0;font-size:29px;line-height:1.2;letter-spacing:-.025em;font-weight:720;text-wrap:balance;overflow-wrap:break-word;min-width:0}.hero-copy h1:focus{outline:none}
+.intro{max-width:36ch;margin:12px 0 0;color:var(--ink-2);font-size:16px;line-height:1.65;text-wrap:pretty}
 p{margin:0}
-.card{background:var(--card);border-radius:var(--r);padding:16px;margin:12px 0;box-shadow:0 1px 0 rgba(22,36,28,.04)}
-.field+.field{margin-top:14px}
-label,.field-title{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:6px}
-.optional{font-weight:400;margin-left:6px}
-input[type=text],input[type=password],input[type=number],input:not([type]),select,textarea{width:100%;min-height:48px;border:1px solid transparent;border-radius:var(--r-s);padding:12px 14px;background:var(--field);color:var(--ink);font:inherit;line-height:1.4;-webkit-appearance:none;appearance:none}
-input:focus,select:focus,textarea:focus{border-color:var(--green);background:#fff;outline:none}
-input::placeholder,textarea::placeholder{color:#9aa39b}textarea{resize:vertical}
-select{padding-right:40px;text-overflow:ellipsis;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b756d' stroke-width='2'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 16px center}
+.form-flow{position:relative;margin-top:32px}.form-flow::before{content:"";position:absolute;inset:0 auto 0 0;width:3px;border-radius:999px;background:var(--gold)}
+.flow-inner{padding-left:16px}.flow-title{font-size:22px;line-height:1.3;font-weight:720}
+.field{margin-top:16px}.field+.field{margin-top:16px}
+label,.field-title{display:block;margin-bottom:8px;color:var(--ink-2);font-size:14px;font-weight:650}
+.optional{margin-left:6px;color:var(--muted);font-size:12px;font-weight:400}
+.input,.select{display:block;width:100%;min-height:52px;padding:0 16px;border:1px solid var(--muted);border-radius:var(--r-s);outline:2px solid transparent;outline-offset:-3px;background:var(--surface);color:var(--ink);font:inherit;font-size:16px;line-height:1.4;-webkit-appearance:none;appearance:none}
+.select{padding-right:42px;text-overflow:ellipsis}
+input[type=text],input[type=password],textarea{display:block;width:100%;min-height:52px;padding:10px 16px;border:1px solid var(--muted);border-radius:var(--r-s);outline:2px solid transparent;outline-offset:-3px;background:var(--surface);color:var(--ink);font:inherit;font-size:16px;line-height:1.4;-webkit-appearance:none;appearance:none}
+textarea{resize:vertical}.input:hover,.select:hover,input[type=text]:hover,input[type=password]:hover,textarea:hover{background:var(--bg)}
+.input:focus-visible,.select:focus-visible,input[type=text]:focus-visible,input[type=password]:focus-visible,textarea:focus-visible{outline-color:var(--focus);border-color:var(--ink-2);background:var(--surface)}
+input::placeholder,textarea::placeholder{color:#89958d}
+.select-wrap{position:relative}.select-wrap .chevron{position:absolute;top:15px;right:16px;width:22px;height:22px;color:var(--muted);pointer-events:none}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px}.row label{margin:0}
-.pair{display:grid;grid-template-columns:2fr 3fr;gap:8px}.pair.even{grid-template-columns:1fr 1fr}.pair.proxy{grid-template-columns:minmax(0,1fr) 88px}.pair.proxy input{min-width:0}.proxy-settings{padding-top:4px}.stack>*+*{margin-top:8px}
-button{font:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}button:disabled{cursor:default;opacity:.55}
-.primary,.secondary{display:block;width:100%;min-height:52px;padding:12px 18px;border:0;border-radius:var(--r-s);font-weight:600;font-size:16px}
-.primary{background:var(--green);color:#fff}.primary:active{background:var(--green-dark)}
-.secondary{background:var(--tint);color:var(--green)}.secondary+.secondary,.primary+.secondary{margin-top:10px}
-.text-button{background:none;border:0;color:var(--green);padding:8px 0;min-height:40px;font-size:14px;font-weight:500}
-.center{display:block;margin:6px auto 0}
-.password{position:relative}.password input{padding-right:64px}.password button{position:absolute;right:4px;top:4px;height:40px;min-width:54px;border:0;background:none;color:var(--green);font-size:14px}
-.help{color:var(--muted);font-size:12.5px;margin-top:6px}.help:empty{display:none}
-.status{font-size:13.5px;margin:12px 2px;overflow-wrap:anywhere}.status:empty{display:none}.status[data-error=true]{color:var(--error)}
-.actions{margin-top:20px}
-.note{text-align:center;color:var(--muted);font-size:12px;margin-top:22px}
-.connection{display:inline-flex;align-items:center;gap:6px;background:var(--tint);color:var(--green);font-size:13px;font-weight:500;border-radius:999px;padding:5px 12px 5px 8px;margin:0 0 10px;max-width:100%}.connection svg{width:16px;height:16px;flex:none}.connection span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.group{background:var(--card);border-radius:var(--r);margin:12px 0;overflow:hidden}
-.group>details+details{border-top:1px solid var(--line)}
-details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-marker{display:none}
-.group>details>summary{display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 16px;font-weight:600;font-size:15.5px}
-.group>details>summary small{margin-left:auto;font-size:12.5px;font-weight:400;color:var(--muted);white-space:nowrap}
-.group>details>summary::after{content:"";width:7px;height:7px;border-right:2px solid #a3aba4;border-bottom:2px solid #a3aba4;transform:rotate(-45deg);margin:0 2px 0 4px;flex:none;transition:transform .15s}
-.group>details[open]>summary::after{transform:rotate(45deg)}
-.ico{width:32px;height:32px;border-radius:9px;background:var(--tint);color:var(--green);display:grid;place-items:center;flex:none}.ico svg{width:19px;height:19px}
-.detail-body{padding:0 16px 18px}.detail-body>*+*{margin-top:12px}
-.sub>summary{font-size:13.5px;color:var(--green);font-weight:500;padding:4px 0}.sub .detail-body{padding:10px 0 0}
-.download-link{display:block;min-height:48px;padding:12px;border-radius:var(--r-s);background:var(--green);color:#fff;text-align:center;text-decoration:none;font-weight:600}.download-link.secondary-link{background:var(--tint);color:var(--green);font-size:14px}
-a{color:var(--green)}
-.success-mark{width:64px;height:64px;color:var(--green);margin:40px 0 0}
-.recap strong{display:block;font-size:20px;font-weight:650;overflow-wrap:anywhere}.recap span{color:var(--muted);font-size:14px}
-.photo-layout{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:start}
-.photo-stage{position:relative;width:150px;aspect-ratio:3/4;border-radius:10px;overflow:hidden;background:linear-gradient(145deg,#e9e3d5,#d9d2c4);border:1px solid #d3c6ae;box-shadow:inset 0 0 0 3px rgba(255,255,255,.45)}
-.photo-stage canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
-.photo-stage canvas:active{cursor:grabbing}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.stack>*+*{margin-top:8px}
+.proxy-settings{padding-top:4px}.pair.proxy{grid-template-columns:minmax(0,1fr) 88px}
+.helper{display:flex;align-items:flex-start;gap:8px;min-height:1lh;margin-top:8px;color:var(--muted);font-size:13px;line-height:1.5}.helper:empty{display:none}.helper svg{width:16px;height:16px;flex:none;margin-top:2px}
+.status{font-size:14px;line-height:1.55;margin:12px 0 0;overflow-wrap:break-word}.status:empty{display:none}.status[data-error=true]{color:var(--error)}
+.inline-action,.text-button{display:inline-flex;align-items:center;min-height:44px;padding:0;border:0;background:none;color:var(--green);font:inherit;font-size:14px;font-weight:650;cursor:pointer}.inline-action:hover,.text-button:hover{color:var(--green-dark);text-decoration:underline;text-underline-offset:.2em}
+.actions{display:grid;gap:12px;margin-top:24px}.actions .primary+.secondary{margin-top:0}
+.primary,.secondary{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;padding:0 20px;border-radius:var(--r-s);font:inherit;font-size:16px;font-weight:700;text-decoration:none;cursor:pointer;touch-action:manipulation}
+.primary{border:1px solid var(--green);background:var(--green);color:#fff}.primary:hover{background:var(--green-dark)}.primary:active,.secondary:active{transform:translateY(1px)}
+.secondary{border:1px solid var(--line);background:transparent;color:var(--ink)}.secondary:hover{background:var(--surface-2)}
+.primary:disabled,.secondary:disabled{opacity:.55;cursor:not-allowed;transform:none}
+.text-button:disabled,.inline-action:disabled{opacity:.55;cursor:not-allowed;text-decoration:none}
+.text-button.center{display:flex;margin:4px auto 0;justify-content:center}
+.note{text-align:center;color:var(--muted);font-size:12px;line-height:1.5;margin-top:16px}
+.password{position:relative}.password input{padding-right:68px}.password button{position:absolute;right:4px;top:6px;min-width:54px;height:40px;border:0;background:none;color:var(--green);font:inherit;font-size:14px;font-weight:650}
+.connection{display:flex;align-items:center;gap:8px;max-width:100%;margin-top:16px;color:var(--ink-2);font-size:14px}.connection svg{width:20px;height:20px;color:var(--green);flex:none}.connection span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.details,.sub{border-top:1px solid var(--line);margin-top:24px}.details summary,.sub summary{list-style:none;display:flex;align-items:center;justify-content:space-between;min-height:52px;color:var(--ink-2);font-size:14px;font-weight:650;cursor:pointer}.details summary::-webkit-details-marker,.sub summary::-webkit-details-marker{display:none}
+.details summary .chevron,.sub summary .chevron{width:18px;height:18px;transition:transform .12s ease-out}.details[open]>summary .chevron,.sub[open]>summary .chevron{transform:rotate(180deg)}
+.details-body,.sub .detail-body{padding:0 0 14px;color:var(--ink-2);font-size:14px;line-height:1.65}.details-body ol{margin:0;padding-left:24px}.details-body li+li{margin-top:8px}.sub>summary{padding:4px 0;color:var(--green);font-size:14px;font-weight:500}.sub .detail-body{padding-top:8px}
+.profile-sheet{margin-top:32px;border-top:1px solid var(--line)}.profile-section{padding:24px 0;border-bottom:1px solid var(--line)}.profile-section:last-child{border-bottom:0}.profile-section h2{margin:0;font-size:18px;line-height:1.4;font-weight:720}.profile-section>.prof-help{margin-top:4px;color:var(--muted);font-size:14px;line-height:1.55}
+.profile-fields{display:grid;gap:16px;margin-top:16px}
+.more-row{display:flex;align-items:center;gap:16px;width:100%;min-height:72px;padding:0;border:0;background:none;color:var(--ink);text-align:left;cursor:pointer}.more-row:hover strong{color:var(--green)}.more-row .row-icon{width:24px;height:24px;color:var(--green);flex:none}.more-row>.chevron{width:20px;height:20px;margin-left:auto;color:var(--muted)}
+.row-copy{min-width:0;flex:1}.row-copy strong{display:block;font-size:16px;line-height:1.4;font-weight:680;transition:color .12s ease-out}.row-copy span{display:block;margin-top:2px;color:var(--muted);font-size:12px;line-height:1.45}
+.photo-layout{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:start;margin-top:16px}
+.photo-stage{position:relative;width:150px;aspect-ratio:3/4;border:1px solid #d3c6ae;border-radius:10px;overflow:hidden;background:linear-gradient(145deg,#e9e3d5,#d9d2c4);box-shadow:inset 0 0 0 3px rgba(255,255,255,.45)}
+.photo-stage canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}.photo-stage canvas:active{cursor:grabbing}
 .photo-empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:#7e7565;font-size:13px;line-height:1.5;pointer-events:none}
-.photo-tools>*+*{margin-top:10px}
-.photo-tools .secondary{min-height:44px;padding:9px 12px;font-size:14px}
-.photo-picker{display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer}
-.photo-picker:focus-within{outline:3px solid #4b8a62;outline-offset:2px}
-.photo-zoom{display:block;font-size:12.5px;color:var(--muted);margin-top:10px}.photo-zoom input{width:100%;margin-top:5px}
-.photo-badge{font-size:12px;color:var(--green);background:var(--tint);border-radius:999px;padding:3px 9px;white-space:nowrap}
-.photo-badge[data-state=empty]{color:var(--muted);background:var(--field)}
-.preview-notice{background:#fff4d8;border:1px solid #e7cb88;color:#684b13;border-radius:var(--r-s);padding:12px 14px;margin:14px 0 0;font-size:13.5px;line-height:1.55}.preview-notice strong{display:block;font-size:15px;margin-bottom:2px;color:#4b3508}
-@media(min-width:760px){.shell{padding-top:48px}}
-@media(max-width:380px){.photo-layout{grid-template-columns:132px minmax(0,1fr);gap:12px}.photo-stage{width:132px}}
-@media(prefers-reduced-motion:no-preference){.primary,.secondary{transition:background .15s ease-out}}
+.photo-tools>*+*{margin-top:10px}.photo-tools .secondary{min-height:44px;padding:8px 12px;font-size:14px}.photo-picker{display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer}.photo-picker:focus-within{outline:3px solid var(--focus);outline-offset:2px}
+.photo-zoom{display:block;font-size:12px;color:var(--muted);margin-top:10px}.photo-zoom input{width:100%;margin-top:5px}
+.photo-badge{padding:3px 9px;border-radius:999px;background:var(--green-soft);color:var(--green);font-size:12px;white-space:nowrap}.photo-badge[data-state=empty]{background:var(--field);color:var(--muted)}
+.preview-notice{margin:14px 0 0;padding:12px 14px;border:1px solid #e7cb88;border-radius:var(--r-s);background:#fff4d8;color:#684b13;font-size:13.5px;line-height:1.55}.preview-notice strong{display:block;margin-bottom:2px;color:#4b3508;font-size:15px}
+.settings-intro{max-width:36ch;margin-top:8px;color:var(--ink-2);font-size:16px;line-height:1.6}
+.settings-list{margin-top:32px;border-top:1px solid var(--line)}.settings-group{border-bottom:1px solid var(--line)}
+.settings-group>summary{display:grid;grid-template-columns:42px minmax(0,1fr) 20px;align-items:center;gap:12px;min-height:76px;padding:12px 0;list-style:none;cursor:pointer}.settings-group>summary::-webkit-details-marker{display:none}
+.summary-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:var(--r-s);background:var(--surface-2);color:var(--green)}.summary-icon svg{width:22px;height:22px}.summary-copy{min-width:0}.summary-copy strong{display:block;font-size:16px;line-height:1.4;font-weight:680}.summary-copy span{display:block;margin-top:2px;color:var(--muted);font-size:12px;line-height:1.45}
+.settings-group>summary .chevron{width:20px;height:20px;color:var(--muted);transition:transform .12s ease-out}.settings-group[open]>summary .chevron{transform:rotate(180deg)}
+.group-body{padding:0 0 18px 54px}.settings-field{display:grid;gap:8px;padding:12px 0;border-top:1px solid var(--line)}.settings-field:first-child{border-top:0}.settings-field label{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;color:var(--ink);font-size:14px;font-weight:650}.settings-field output{color:var(--green);font-variant-numeric:tabular-nums}
+.range{width:100%;min-height:44px;accent-color:var(--green)}
+.switch-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:16px;min-height:56px;padding:8px 0;border-top:1px solid var(--line)}.switch-row:first-child{border-top:0}.switch{position:relative;display:block;width:48px;height:28px;flex:none}.switch input{position:absolute;width:1px;height:1px;opacity:0}.switch-track{display:block;width:48px;height:28px;border-radius:999px;background:var(--line);transition:background-color .12s ease-out}.switch-track::after{content:"";position:absolute;top:4px;left:4px;width:20px;height:20px;border-radius:50%;background:var(--surface);box-shadow:0 1px 2px rgba(22,36,28,.2);transition:transform .12s ease-out}.switch input:checked+.switch-track{background:var(--green)}.switch input:checked+.switch-track::after{transform:translateX(20px)}.switch input:focus-visible+.switch-track{outline:3px solid var(--focus);outline-offset:2px}
+.device-summary{display:grid;gap:4px;padding:14px 16px;border-radius:var(--r-s);background:var(--surface-2);font-size:14px}.device-summary strong{font-size:16px}.device-summary span{color:var(--muted);font-size:13px}
+.saved-list{margin-top:12px}.saved-item{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 0;border-top:1px solid var(--line)}.saved-item:first-child{border-top:0}.saved-item .row-copy span{overflow-wrap:break-word}.saved-item button{min-height:44px;padding:0 8px;border:0;background:none;color:var(--error);font:inherit;font-size:14px;font-weight:650}.saved-item button:hover{text-decoration:underline;text-underline-offset:.2em}
+.action-block{margin-top:32px}.settings-note{margin-top:12px;color:var(--muted);font-size:12px;line-height:1.55;text-align:center}
+.complete{text-align:center}.success-mark{width:72px;height:72px;margin:44px auto 0;color:var(--green)}.complete h1{margin-top:24px}.recap{max-width:360px;margin:24px auto 0;padding:24px 16px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.recap strong{display:block;font-size:22px;line-height:1.35;overflow-wrap:break-word}.recap span{display:block;margin-top:4px;color:var(--muted);font-size:14px}.complete .intro{margin-inline:auto;text-align:left}
+@media(min-width:700px){body{background:#e8ece7}.shell{min-height:calc(100svh - 48px);margin-block:24px;border-radius:20px;background:var(--bg);box-shadow:0 8px 24px rgba(24,40,31,.08)}}
+@media(max-width:380px){.steps li{font-size:11px}.photo-layout{grid-template-columns:132px minmax(0,1fr);gap:12px}.photo-stage{width:132px}.group-body{padding-left:40px}.hero-copy h1{font-size:27px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:0ms!important}}
 </style>
 </head>
 <body><main class="shell">
-<header class="brand"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="#1f5c3f" d="M3 1h10v1h1v12h-1v1H3v-1H2V2h1z"/><path fill="#e6efe6" d="M5 4h6v1h1v4h-1v1H5V9H4V5h1z"/><path fill="#1f5c3f" d="M6 6h1v1H6zm3 0h1v1H9zM5 12h6v1H5z"/></svg>AI 护照
-<ol class="steps" aria-label="设置进度"><li id="progress1" aria-current="step">1 连接网络</li><li id="progress2">2 个人资料</li><li id="progress3">3 完成</li></ol></header>
+<header class="app-head" id="appHeader">
+<a class="brand" id="appBrand" href="#step1" aria-label="AI 护照手机设置"><span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 3.5h12v17H6z"/><path d="M9 7.5h6M9 11h6M9 14.5h3"/><circle cx="12" cy="15" r="2.3"/></svg></span><span>AI 护照</span></a>
+<a class="quiet-link" id="helpLink" href="#helpDetails">连接帮助</a>
+</header>
+<ol class="steps" id="stepProgress" aria-label="设置进度"><li id="progress1" aria-current="step">1 连接网络</li><li id="progress2">2 个人资料</li><li id="progress3">3 完成</li></ol>
 <div id="previewNotice" class="preview-notice" hidden><strong>当前是电脑页面预览</strong>这里可以查看界面和选择照片，但无法连接设备或保存。请让手机连接设备热点，并在手机浏览器打开 http://192.168.4.1。</div>
 
 <section id="step1" aria-labelledby="title1">
-<h1 id="title1" tabindex="-1">连接 Wi-Fi</h1>
-<p class="intro">仅支持 2.4 GHz · iPhone 热点请开启“最大兼容性”</p>
-<div class="card">
-<div class="field"><div class="row"><label for="network">网络</label><button class="text-button" id="refresh" type="button">刷新列表</button></div>
-<select id="network"><option value="">正在寻找网络…</option></select><p id="scanStatus" class="help" role="status" aria-live="polite">正在扫描附近的 2.4 GHz Wi-Fi…</p></div>
+<section class="status-band" role="status"><span class="status-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg></span><span class="status-copy"><strong>手机与设备已连接</strong><span>现在可以直接开始设置</span></span></section>
+<div class="hero-copy"><h1 id="title1" tabindex="-1">让设备连上家里的 Wi-Fi</h1><p class="intro">请选择 2.4 GHz 网络。设备联网后，天气、小智和城市收音机才能使用。</p></div>
+<section class="form-flow" aria-labelledby="networkFormTitle"><div class="flow-inner">
+<h2 class="flow-title" id="networkFormTitle">选择网络</h2>
+<div class="field"><div class="row"><label for="network">家庭 Wi-Fi</label><button class="inline-action" id="refresh" type="button">刷新</button></div>
+<div class="select-wrap"><select id="network" class="select"><option value="">正在寻找网络…</option></select><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg></div><p id="scanStatus" class="helper" role="status" aria-live="polite">正在扫描附近的 2.4 GHz Wi-Fi…</p></div>
 <div class="field" id="manualField" hidden><label for="ssid">网络名称</label><input id="ssid" type="text" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="完整输入 Wi-Fi 名称"></div>
-<div class="field"><label for="password">密码</label><div class="password"><input id="password" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" maxlength="64" placeholder="Wi-Fi 密码"><button id="showPassword" type="button" aria-label="显示 Wi-Fi 密码">显示</button></div><p class="help" id="passwordHelp"></p></div>
-<div class="field" id="savedField" hidden><label for="savedNetwork">已保存的 Wi-Fi</label><select id="savedNetwork"><option value="">自动选择附近已保存的网络</option></select></div>
-</div>
-<button class="text-button" id="manualToggle" type="button" aria-expanded="false">找不到网络？手动输入</button>
+<div class="field"><label for="password">Wi-Fi 密码</label><div class="password"><input id="password" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" maxlength="64" placeholder="输入路由器的 Wi-Fi 密码"><button id="showPassword" type="button" aria-label="显示 Wi-Fi 密码">显示</button></div><p class="helper" id="passwordHelp">密码只在设备和家中的路由器之间使用。</p></div>
+<div class="field" id="savedField" hidden><label for="savedNetwork">已保存的 Wi-Fi</label><div class="select-wrap"><select id="savedNetwork" class="select"><option value="">自动选择附近已保存的网络</option></select><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg></div></div>
+<button class="inline-action" id="manualToggle" type="button" aria-expanded="false">找不到网络？手动输入</button>
 <div id="networkStatus" class="status" role="status" aria-live="polite">正在读取设备状态…</div>
 <div class="actions"><button id="connect" class="primary" type="button" disabled>连接并继续</button><button id="reuse" class="secondary" type="button" hidden>连接已保存的 Wi-Fi</button><button id="keepSaved" class="text-button center" type="button" hidden>暂不联网，只修改资料</button></div>
-<p class="note">手机提示“无互联网”时，选择继续使用此网络</p>
+<p class="note">通常不到 1 分钟。连接时请不要关闭这个页面。</p>
+</div></section>
+<details class="details" id="helpDetails"><summary><span>找不到 Wi-Fi 或连接失败？</span><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg></summary><div class="details-body"><ol><li>确认路由器开启了 2.4 GHz 网络。</li><li>确认密码没有多余空格，然后重试。</li><li>手机提示“无互联网”时，选择继续使用此网络。</li></ol></div></details>
 </section>
 
 <section id="step2" aria-labelledby="title2" hidden>
-<h1 id="title2" tabindex="-1">个人资料</h1>
-<div class="connection"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.8"/><path d="m6 10 3 3 5-6" stroke="currentColor" stroke-width="1.8"/></svg><span id="connectionSummary">网络已就绪</span></div>
-<p class="intro">以下均可选填，以后也能修改</p>
-<div class="card">
+<div class="hero-copy"><h1 id="title2" tabindex="-1">让首页更像你的</h1><p class="intro">填写想显示在设备上的内容。所有资料都可以稍后修改。</p><div class="connection"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg><span id="connectionSummary">网络已就绪</span></div></div>
+<section class="profile-sheet" aria-label="个人资料设置">
+<div class="profile-section"><h2>显示名称</h2><p class="prof-help">设置后，设备会用它称呼你。</p><div class="profile-fields">
 <div class="field"><label for="name">名字</label><input id="name" type="text" maxlength="9" autocomplete="nickname" placeholder="显示在首页"></div>
 <div class="field"><label for="sig">签名</label><input id="sig" type="text" maxlength="30" placeholder="一句话介绍自己"></div>
-</div>
-<div class="card">
-<div class="field">
-<div class="row"><div class="field-title">人物志照片<span class="optional">彩色 · 自动裁成 3:4</span></div><span id="photoBadge" class="photo-badge" data-state="empty">未设置</span></div>
+</div></div>
+<div class="profile-section"><h2>首页内容</h2><p class="prof-help">城市用于天气和收音机；人物照片只保存显示所需的小图。</p>
+<div class="field"><label for="city">城市<span class="optional">用于天气和收音机</span></label>
+<div class="stack"><button id="locate" type="button" class="secondary" data-helper="" aria-describedby="locationHelp">使用手机当前位置</button><p id="locationHelp" class="vh">允许定位后自动匹配附近城市</p><p id="locationStatus" class="status" role="status" aria-live="polite"></p>
+<details id="locationFallback" class="sub" hidden><summary><span>定位结果没有返回？</span><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg></summary><div class="detail-body"><label for="locationCode">粘贴定位结果</label><input id="locationCode" type="text" maxlength="100" autocomplete="off" spellcheck="false" placeholder="PPOS:纬度,经度,精度"><button id="importLocation" class="secondary" type="button">使用这个位置</button></div></details>
+<div class="pair"><div class="select-wrap"><select id="province" class="select" aria-label="筛选省份"><option value="">全部省份</option></select><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg></div><input id="citySearch" type="text" maxlength="30" placeholder="搜索城市" autocomplete="off" aria-label="搜索城市或区县"></div>
+<div class="select-wrap"><select id="city" class="select"><option value="">暂不设置城市</option></select><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg></div></div>
+<p id="cityStatus" class="helper" role="status" aria-live="polite">正在读取城市目录…</p></div>
+<div id="customCityFields" hidden><div class="field stack"><input id="customCity" type="text" maxlength="15" placeholder="城市或区县名称" aria-label="自定义城市或区县名称"><div class="select-wrap"><select id="customRegion" class="select" aria-label="所在省份"><option value="">暂不设置省份</option></select><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg></div><input id="customRadioCity" type="text" maxlength="15" placeholder="收音机城市（留空同上）" aria-label="收音机城市"><div class="pair"><input id="customLat" type="text" inputmode="decimal" maxlength="15" placeholder="纬度" aria-label="纬度"><input id="customLon" type="text" inputmode="decimal" maxlength="15" placeholder="经度" aria-label="经度"></div><p class="helper">经纬度可从地图获取，留空则只设置收音机城市</p></div></div>
+<button id="retryCities" type="button" class="text-button" hidden>重新加载城市</button>
+<div class="field"><div class="row"><div class="field-title">人物照片<span class="optional">彩色，自动裁成 3:4</span></div><span id="photoBadge" class="photo-badge" data-state="empty">未设置</span></div>
 <div class="photo-layout">
 <div class="photo-stage"><canvas id="photoCanvas" width="108" height="144" aria-label="人物志照片预览"></canvas><div id="photoEmpty" class="photo-empty">选择一张<br>彩色照片</div></div>
 <div class="photo-tools">
 <label id="choosePhoto" class="secondary photo-picker">选择照片<input id="photoInput" class="vh" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif"></label>
 <label class="photo-zoom" for="photoZoom">缩放 <span id="photoZoomValue">100%</span><input id="photoZoom" type="range" min="100" max="300" value="100" disabled></label>
 <button id="removePhoto" class="text-button" type="button" disabled>删除照片</button>
-<p class="help">选好后可拖动照片调整位置。只保存显示用的小图，不会把手机原图留在设备上。</p>
-</div>
-</div>
+<p class="helper">选好后可拖动照片调整位置。只保存显示用的小图，不会把手机原图留在设备上。</p>
+</div></div>
 <p id="photoStatus" class="status" role="status" aria-live="polite"></p>
-</div>
-</div>
-<div class="card">
-<div class="field"><label for="city">城市<span class="optional">用于天气和收音机</span></label>
-<div class="stack"><button id="locate" type="button" class="secondary" data-helper="" aria-describedby="locationHelp">使用手机当前位置</button><p id="locationHelp" class="vh">允许定位后自动匹配附近城市</p><p id="locationStatus" class="status" role="status" aria-live="polite"></p>
-<details id="locationFallback" class="sub" hidden><summary>定位结果没有返回？</summary><div class="detail-body"><label for="locationCode">粘贴定位结果</label><input id="locationCode" type="text" maxlength="100" autocomplete="off" spellcheck="false" placeholder="PPOS:纬度,经度,精度"><button id="importLocation" class="secondary" type="button">使用这个位置</button></div></details>
-<div class="pair"><select id="province" aria-label="筛选省份"><option value="">全部省份</option></select><input id="citySearch" type="text" maxlength="30" placeholder="搜索城市" autocomplete="off" aria-label="搜索城市或区县"></div>
-<select id="city"><option value="">暂不设置城市</option></select></div>
-<p id="cityStatus" class="help" role="status" aria-live="polite">正在读取城市目录…</p></div>
-<div id="customCityFields" hidden><div class="field stack"><input id="customCity" type="text" maxlength="15" placeholder="城市或区县名称" aria-label="自定义城市或区县名称"><select id="customRegion" aria-label="所在省份"><option value="">暂不设置省份</option></select><input id="customRadioCity" type="text" maxlength="15" placeholder="收音机城市（留空同上）" aria-label="收音机城市"><div class="pair even"><input id="customLat" type="text" inputmode="decimal" maxlength="15" placeholder="纬度" aria-label="纬度"><input id="customLon" type="text" inputmode="decimal" maxlength="15" placeholder="经度" aria-label="经度"></div><p class="help">经纬度可从地图获取，留空则只设置收音机城市</p></div></div>
-<button id="retryCities" type="button" class="text-button" hidden>重新加载城市</button>
-</div>
-
+</div></div>
+<div class="profile-section"><button class="more-row" id="openSettings" type="button"><svg class="row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 7h14M5 17h14M8 4v6M16 14v6"/></svg><span class="row-copy"><strong>更多设置（可选）</strong><span>显示、声音、外观、网络与历法</span></span><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 7 5 5-5 5"/></svg></button></div>
+</section>
 <div id="saveStatus" class="status" role="status" aria-live="polite"></div>
-<div class="actions"><button id="save" class="primary" type="button">保存并完成</button><button id="back" class="text-button center" type="button">返回网络设置</button></div>
+<div class="actions"><button id="save" class="primary" type="button">保存并完成</button><button id="back" class="secondary" type="button">返回网络设置</button></div>
+<p class="note">只保存显示所需的小图，不会保留手机原照片。</p>
+</section>
+
+<section id="moreSettings" aria-labelledby="moreTitle" hidden>
+<div class="app-head"><button class="quiet-link" id="settingsBack" type="button"><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="width:18px;height:18px;margin-right:4px"><path d="m14.5 6-6 6 6 6"/></svg>返回资料</button><span class="quiet-link">可选设置</span></div>
+<div class="hero-copy"><h1 id="moreTitle" tabindex="-1">更多设置</h1><p class="settings-intro">这些选项不影响首次设置。可以现在调整，也可以以后从设备“设置 → 手机设置”回来修改。</p></div>
+<p id="settingsLoadStatus" class="status" role="status" aria-live="polite"></p>
+<section class="settings-list" aria-label="可选设置">
+<details class="settings-group" open><summary><span class="summary-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="11" rx="2"/><path d="M9 20h6M12 16.5V20"/></svg></span><span class="summary-copy"><strong>显示与声音</strong><span>音量、亮度、熄屏和按键提示音</span></span><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg></summary><div class="group-body">
+<div class="settings-field"><label for="settingVolume"><span>音量</span><output id="volumeValue">80%</output></label><input class="range" id="settingVolume" type="range" min="0" max="100" step="10" value="80"></div>
+<div class="settings-field"><label for="settingBrightness"><span>屏幕亮度</span></label><div class="select-wrap"><select id="settingBrightness" class="select"><option value="20">20%</option><option value="40">40%</option><option value="60">60%</option><option value="80">80%</option><option value="100">100%</option></select><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg></div></div>
+<div class="settings-field"><label for="settingTimeout"><span>自动熄屏</span></label><div class="select-wrap"><select id="settingTimeout" class="select"><option value="0">常亮</option><option value="15">15 秒</option><option value="30">30 秒</option><option value="60">60 秒</option><option value="120">2 分钟</option><option value="300">5 分钟</option></select><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg></div></div>
+<label class="switch-row"><span class="row-copy"><strong>按键提示音</strong><span>操作设备时播放轻提示音</span></span><span class="switch"><input id="settingKeySound" type="checkbox"><span class="switch-track"></span></span></label>
+</div></details>
+<details class="settings-group"><summary><span class="summary-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 7h14M5 17h14M8 4v6M16 14v6"/></svg></span><span class="summary-copy"><strong>外观与首页</strong><span>主题、首页样式和应用页样式</span></span><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg></summary><div class="group-body">
+<div class="settings-field"><label for="settingTheme"><span>外观主题</span></label><div class="select-wrap"><select id="settingTheme" class="select"><option value="0">经典绿</option><option value="1">旅行仪器</option><option value="2">像素白</option><option value="3">霓虹黑</option><option value="4">宣纸朱砂</option><option value="5">青金守夜</option></select><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg></div></div>
+<div class="settings-field"><label for="settingHomeLayout"><span>首页样式</span></label><div class="select-wrap"><select id="settingHomeLayout" class="select"><option value="0">命海拾遗</option><option value="1">极简四柱</option><option value="2">天气生活</option><option value="3">人物志</option></select><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg></div></div>
+<div class="settings-field"><label for="settingLauncherStyle"><span>应用页样式</span></label><div class="select-wrap"><select id="settingLauncherStyle" class="select"><option value="0">单页轮播</option><option value="1">应用网格</option><option value="2">彩色九宫格</option></select><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg></div></div>
+</div></details>
+<details class="settings-group"><summary><span class="summary-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4.5 9.5a12.5 12.5 0 0 1 15 0M7.5 12.7a8 8 0 0 1 9 0M10.3 15.8a3.7 3.7 0 0 1 3.4 0M12 19h.01"/></svg></span><span class="summary-copy"><strong>无线网络</strong><span>当前连接、IP 和已保存的网络</span></span><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg></summary><div class="group-body">
+<div class="device-summary"><strong id="networkDeviceSummary">正在读取网络状态…</strong><span id="networkDeviceDetail">请稍候</span></div>
+<button class="inline-action" id="refreshNetwork" type="button">刷新网络状态</button>
+<div id="savedNetworkStatus" class="status" role="status" aria-live="polite"></div>
+<div id="savedNetworkList" class="saved-list" aria-label="已保存的网络"></div>
+</div></details>
+<details class="settings-group"><summary><span class="summary-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span><span class="summary-copy"><strong>时间与历法</strong><span>手机时间、时区和子时规则</span></span><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg></summary><div class="group-body">
+<div class="device-summary"><strong>配网时自动同步</strong><span>保存 Wi-Fi 时会把手机当前时间和时区发送给设备。</span></div>
+<label class="switch-row" style="margin-top:12px"><span class="row-copy"><strong>晚子时</strong><span>关闭时使用早子时；影响首页、八字和六爻。</span></span><span class="switch"><input id="settingLateZi" type="checkbox"><span class="switch-track"></span></span></label>
+</div></details>
+</section>
+<div class="action-block"><button id="saveSettings" class="primary" type="button">保存这些设置</button><p id="settingsStatus" class="status" role="status" aria-live="polite"></p><p class="settings-note">设置会立即保存到设备，不需要重新配网。</p></div>
 </section>
 
 <section id="step3" class="complete" aria-labelledby="title3" hidden>
 <svg class="success-mark" viewBox="0 0 64 64" fill="none" aria-hidden="true"><circle cx="32" cy="32" r="29" fill="#e6efe6"/><path d="m20 32 8 8 16-17" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
 <h1 id="title3" tabindex="-1">设置完成</h1>
-<div class="card recap"><strong id="doneName">AI 护照</strong><span id="doneSummary">资料已保存</span></div>
+<div class="recap"><strong id="doneName">AI 护照</strong><span id="doneSummary">资料已保存</span></div>
 <p class="intro">设备即将回到首页，手机可切回常用 Wi-Fi。<br>以后修改：设备“设置 → 手机设置”</p>
 </section>
 </main>
@@ -147,6 +196,7 @@ const say=(id,text,error=false)=>{const el=$(id);el.textContent=text;el.dataset.
 const bytes=s=>new TextEncoder().encode(s).length;
 let page=1,manual=false,busy=false,hasSaved=false,verified=false,pollTimer=null,polls=0;
 let scanTimer=null,scanRound=0,scanning=false;
+let settingsLoaded=false;
 const localPreview=window.location.protocol==='file:';
 // Directory is served from this device, including while the phone has no Internet.
 let cities=[],loadedProfile={},cityCatalogLoaded=false;
@@ -189,12 +239,116 @@ async function api(path,body){
  if(!r.ok){
   const errors={
    unauthorized:'设置页面已失效，请刷新后重试。',saved_not_found:'附近暂未发现可用的已保存网络。请选择指定网络重试，或只修改个人资料。',
-   network_required:'请先连接 Wi-Fi，再完成设置。',busy:'正在处理连接，请稍等。',credentials:'请检查网络名称与密码长度。'
+   network_required:'请先连接 Wi-Fi，再完成设置。',busy:'正在处理连接，请稍等。',credentials:'请检查网络名称与密码长度。',
+   invalid_settings:'有一项设置超出设备支持范围，请刷新后重试。',settings_save:'设备未能保存设置，请检查连接后重试。',
+   network_active:'当前 Wi-Fi 正在使用，不能删除。请先连接其他网络。',invalid_network:'网络名称无效，请刷新后重试。',not_found:'这个网络已经不在设备中。'
   };
   const error=new Error(errors[j.error]||'设备未能保存，请重试。');
   error.code=j.error||'rejected';error.deviceCode=j.code||'';error.path=path;throw error;
  }
  return j;
+}
+function signalText(rssi){
+ if(!Number.isFinite(Number(rssi))||Number(rssi)<=-127)return '未连接';
+ if(rssi>=-60)return '信号很好';
+ if(rssi>=-75)return '信号一般';
+ return '信号较弱';
+}
+function internetText(value){
+ return ({online:'可以上网',checking:'正在检查网络',captive:'需要网页登录',no_internet:'无法上网',offline:'未联网'})[value]||'状态未知';
+}
+function renderSavedNetworks(networks){
+ const list=Array.isArray(networks)?networks:[];
+ const selected=$('savedNetwork').value;
+ $('savedNetwork').replaceChildren(new Option('自动选择附近已保存的网络',''));
+ for(const network of list)$('savedNetwork').add(new Option(network.ssid,network.ssid));
+ if(list.some(network=>network.ssid===selected))$('savedNetwork').value=selected;
+ hasSaved=list.length>0;$('savedField').hidden=!hasSaved;$('reuse').hidden=!hasSaved;$('keepSaved').hidden=!hasSaved;
+ const rows=[];
+ for(const network of list){
+  const row=document.createElement('div');row.className='saved-item';
+  const copy=document.createElement('span');copy.className='row-copy';
+  const name=document.createElement('strong');name.textContent=network.ssid;
+  const detail=document.createElement('span');detail.textContent=network.connected?'设备当前已连接':'已保存，可自动连接';
+  copy.replaceChildren(name,detail);row.replaceChildren(copy);
+  if(!network.connected){
+   const remove=document.createElement('button');remove.type='button';remove.textContent='删除';
+   remove.onclick=()=>forgetNetwork(network.ssid);row.replaceChildren(copy,remove);
+  }
+  rows.push(row);
+ }
+ $('savedNetworkList').replaceChildren(...rows);
+}
+async function loadNetworkStatus(quiet=false){
+ try{
+  const data=await api('/api/network-status');
+  const connected=Boolean(data.connected);
+  $('networkDeviceSummary').textContent=connected?'已连接 '+data.ssid:'设备尚未连接 Wi-Fi';
+  $('networkDeviceDetail').textContent=connected
+   ? [data.ip||'正在获取 IP',signalText(data.rssi),internetText(data.internet)].join(' · ')
+   : '回到上一步选择或重新连接家庭 Wi-Fi。';
+  renderSavedNetworks(data.saved_networks||[]);
+  if(connected&&$('connectionSummary').textContent==='网络已就绪')$('connectionSummary').textContent='已连接 '+data.ssid;
+  if(!quiet)say('savedNetworkStatus','网络状态已刷新。');
+ }catch(e){
+  $('networkDeviceSummary').textContent='暂时无法读取网络状态';
+  $('networkDeviceDetail').textContent=e.network?'请确认手机仍连接设备热点。':'请稍后刷新。';
+  if(!quiet)say('savedNetworkStatus',e.message,true);
+ }
+}
+async function forgetNetwork(ssid){
+ if(window.confirm&&!window.confirm('从设备中删除已保存网络“'+ssid+'”？')){
+  say('savedNetworkStatus','已取消删除。');return;
+ }
+ try{
+  $('refreshNetwork').disabled=true;
+  await api('/api/forget-network',{ssid});
+  say('savedNetworkStatus','已删除 '+ssid+'。');
+  await loadNetworkStatus(true);
+ }catch(e){say('savedNetworkStatus',e.message,true)}
+ finally{$('refreshNetwork').disabled=false}
+}
+function applyDeviceSettings(values){
+ for(const [id,key] of [
+  ['settingVolume','volume'],['settingBrightness','brightness'],['settingTimeout','timeout'],
+  ['settingTheme','theme'],['settingHomeLayout','home_layout'],['settingLauncherStyle','launcher_style']
+ ])$(id).value=String(values[key]);
+ $('settingKeySound').checked=Boolean(values.key_sound);
+ $('settingLateZi').checked=Boolean(values.late_zi);
+ $('volumeValue').textContent=Number(values.volume)+'%';
+ settingsLoaded=true;
+}
+async function loadDeviceSettings(quiet=false){
+ try{
+  const values=await api('/api/settings');
+  applyDeviceSettings(values);
+  if(!quiet)say('settingsLoadStatus','已读取设备当前设置。');
+ }catch(e){
+  if(!quiet)say('settingsLoadStatus',e.message,true);
+ }
+}
+async function saveDeviceSettings(){
+ if(localPreview){say('settingsStatus','本地预览不能保存设置。请连接设备热点后再试。',true);return}
+ const values={
+  volume:Number($('settingVolume').value),brightness:Number($('settingBrightness').value),
+  timeout:Number($('settingTimeout').value),theme:Number($('settingTheme').value),
+  home_layout:Number($('settingHomeLayout').value),launcher_style:Number($('settingLauncherStyle').value),
+  late_zi:Boolean($('settingLateZi').checked),key_sound:Boolean($('settingKeySound').checked)
+ };
+ $('saveSettings').disabled=true;say('settingsStatus','正在保存到设备…');
+ try{
+  await api('/api/settings',values);
+  settingsLoaded=true;say('settingsStatus','设置已保存，重新进入对应页面即可看到效果。');
+ }catch(e){say('settingsStatus',e.message,true)}
+ finally{$('saveSettings').disabled=false}
+}
+async function openMoreSettings(){
+ page='settings';
+ for(const id of ['step1','step2','step3'])$(id).hidden=true;
+ $('moreSettings').hidden=false;$('appHeader').hidden=true;$('stepProgress').hidden=true;
+ $('moreTitle').focus({preventScroll:true});window.scrollTo(0,0);
+ if(localPreview){say('settingsLoadStatus','本地预览不能读取或保存设备设置。',true);return}
+ await Promise.all([loadDeviceSettings(),loadNetworkStatus()]);
 }
 function photoContext(){const canvas=$('photoCanvas');return canvas.getContext?canvas.getContext('2d',{willReadFrequently:true}):null}
 function clearPhotoCanvas(){const ctx=photoContext();if(ctx)ctx.clearRect(0,0,PHOTO_W,PHOTO_H)}
@@ -357,7 +511,7 @@ if(photoCanvas.addEventListener){
  photoCanvas.addEventListener('pointerup',endDrag);
  photoCanvas.addEventListener('pointercancel',endDrag);
 }
-function step(n){page=n;if(n!==1)clearTimeout(scanTimer);for(let i=1;i<=3;i++){ $('step'+i).hidden=i!==n;const p=$('progress'+i);if(i===n)p.setAttribute('aria-current','step');else p.removeAttribute('aria-current');p.classList.toggle('done',i<n)}$('title'+n).focus({preventScroll:true});window.scrollTo(0,0)}
+function step(n){page=n;if(n!==1)clearTimeout(scanTimer);$('moreSettings').hidden=true;$('appHeader').hidden=false;$('stepProgress').hidden=false;for(let i=1;i<=3;i++){ $('step'+i).hidden=i!==n;const p=$('progress'+i);if(i===n)p.setAttribute('aria-current','step');else p.removeAttribute('aria-current');p.classList.toggle('done',i<n)}$('title'+n).focus({preventScroll:true});window.scrollTo(0,0)}
 function lockNetwork(lock){busy=lock;if(lock)clearTimeout(scanTimer);for(const id of ['connect','reuse','keepSaved','refresh','network','savedNetwork','ssid','password','manualToggle'])$(id).disabled=lock;$('network').disabled=lock||manual;$('connect').textContent=lock?'正在连接…':'连接并继续'}
 function networkReady(text){verified=true;lockNetwork(false);$('password').value='';$('connectionSummary').textContent=text;step(2)}
 async function scan(reset=true){
@@ -397,6 +551,11 @@ $('showPassword').onclick=()=>{const visible=$('password').type==='password';$('
 async function poll(){polls++;try{const state=await api('/api/setup');if(state.finishing){step(3);return}if(state.state==='connected'){networkReady('已连接 '+state.ssid);return}if(state.state==='failed'){lockNetwork(false);say('networkStatus','连接未成功。请检查密码、路由器是否开启，以及是否为 2.4 GHz 网络，然后重试。',true);return}say('networkStatus','正在连接'+(state.ssid?' '+state.ssid:' Wi-Fi')+'，请保持连接设备热点。')}catch(e){say('networkStatus','连接过程中热点可能短暂断开。请重新连接设备热点，此页面会继续检查。',true)}if(polls<180)pollTimer=setTimeout(poll,1500);else{lockNetwork(false);say('networkStatus','暂时联系不到设备。请连接设备热点后刷新页面，查看连接结果。',true)}}
 async function connect(saved=false){const ssid=manual?$('ssid').value:$('network').value,password=$('password').value;if(!saved){if(!ssid||bytes(ssid)>32){say('networkStatus','请选择 Wi-Fi，或输入不超过 32 字节的网络名称。',true);return}const n=bytes(password);if(n!==0&&(n<8||n>63)&&!/^[0-9a-fA-F]{64}$/.test(password)){say('networkStatus','Wi-Fi 密码通常为 8–63 字节，请检查后重试。',true);return}}clearTimeout(pollTimer);polls=0;verified=false;lockNetwork(true);say('networkStatus','正在连接，稍后会自动进入个人资料。');try{await api('/api/connect',{...(saved?{saved:true,ssid:$('savedNetwork').value}:{ssid,password}),epoch:Math.floor(Date.now()/1000),tz_minutes:-new Date().getTimezoneOffset()});}catch(e){if(e.code&&e.code!=='busy'){lockNetwork(false);say('networkStatus',e.message,true);return}say('networkStatus','正在确认设备是否已收到请求，请保持热点连接。')}pollTimer=setTimeout(poll,1000)}
 $('connect').onclick=()=>connect();$('reuse').onclick=()=>connect(true);$('keepSaved').onclick=()=>{$('connectionSummary').textContent='仅修改资料，完成后自动重连已保存网络';step(2)};$('back').onclick=()=>step(1);
+$('openSettings').onclick=openMoreSettings;$('settingsBack').onclick=()=>step(2);
+$('appBrand').onclick=event=>{event.preventDefault();step(1)};
+$('helpLink').onclick=event=>{event.preventDefault();if(page!==1)step(1);$('helpDetails').open=true;if($('helpDetails').scrollIntoView)$('helpDetails').scrollIntoView({block:'center'})};
+$('settingVolume').oninput=()=>{$('volumeValue').textContent=$('settingVolume').value+'%'};
+$('saveSettings').onclick=saveDeviceSettings;$('refreshNetwork').onclick=()=>loadNetworkStatus();
 function completeSave(profile,summary='个人资料已保存'){$('doneName').textContent=profile.name||'AI 护照';$('doneSummary').textContent=summary;step(3)}
 async function save(){
  if(localPreview){say('saveStatus','这是本地页面预览，不能保存。请让手机连接设备热点，再打开 http://192.168.4.1。',true);return}
@@ -428,7 +587,7 @@ async function save(){
  }finally{$('save').disabled=false;$('back').disabled=false}
 }
 $('save').onclick=()=>{cancelLocation();return save()};
-async function load(){try{const [profile,state]=await Promise.all([api('/api/profile'),api('/api/setup')]);await Promise.all([loadCities(),loadSavedPhoto(true)]);for(const [id,key] of [['name','name'],['sig','signature']])$(id).value=profile[key]||'';restoreCity(profile);hasSaved=state.saved_network;$('reuse').hidden=!hasSaved;$('keepSaved').hidden=!hasSaved;$('savedField').hidden=!hasSaved;const selected=$('savedNetwork').value;$('savedNetwork').replaceChildren(new Option('自动选择附近已保存的网络',''));for(const name of state.saved_networks||[])$('savedNetwork').add(new Option(name,name));if((state.saved_networks||[]).includes(selected))$('savedNetwork').value=selected;$('connect').disabled=false;say('networkStatus','');if(state.finishing){step(3);return}if(state.state==='connected')networkReady('已连接 '+state.ssid);else if(state.state==='connecting'){lockNetwork(true);polls=0;pollTimer=setTimeout(poll,1000)}await scan()}catch(e){say('networkStatus','无法读取设备。请确认手机已连接设备热点，然后刷新页面。',true)}}
+async function load(){try{const [profile,state]=await Promise.all([api('/api/profile'),api('/api/setup')]);await Promise.all([loadCities(),loadSavedPhoto(true),loadDeviceSettings(true),loadNetworkStatus(true)]);for(const [id,key] of [['name','name'],['sig','signature']])$(id).value=profile[key]||'';restoreCity(profile);hasSaved=state.saved_network;$('reuse').hidden=!hasSaved;$('keepSaved').hidden=!hasSaved;$('savedField').hidden=!hasSaved;const selected=$('savedNetwork').value;$('savedNetwork').replaceChildren(new Option('自动选择附近已保存的网络',''));for(const name of state.saved_networks||[])$('savedNetwork').add(new Option(name,name));if((state.saved_networks||[]).includes(selected))$('savedNetwork').value=selected;$('connect').disabled=false;say('networkStatus','');if(state.finishing){step(3);return}if(state.state==='connected')networkReady('已连接 '+state.ssid);else if(state.state==='connecting'){lockNetwork(true);polls=0;pollTimer=setTimeout(poll,1000)}await scan()}catch(e){say('networkStatus','无法读取设备。请确认手机已连接设备热点，然后刷新页面。',true)}}
 updatePhotoUi();
 if(localPreview){
  $('previewNotice').hidden=false;

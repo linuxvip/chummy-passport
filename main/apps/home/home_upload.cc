@@ -2,6 +2,8 @@
 
 #include "apps/home/home_profile.h"
 #include "apps/home/home_photo.h"
+#include "launcher/settings.h"
+#include "ui/ui_palette.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
 #include <esp_random.h>      // esp_fill_random():每次开启上传窗口换一个一次性 token
@@ -58,7 +60,6 @@ static std::atomic<int64_t> s_finish_at{0};
 static bool s_had_saved = false;
 static std::string s_target_ssid;
 static std::mutex s_network_mutex;
-static std::vector<SsidItem> s_saved_networks;
 
 // ---------------------------------------------------------------------------
 // 处理器
@@ -290,8 +291,9 @@ static esp_err_t handler_setup(httpd_req_t *req) {
     const char *states[] = {"idle", "connecting", "connected", "failed"};
     cJSON_AddStringToObject(root, "state", states[s_network_state.load()]);
     cJSON_AddBoolToObject(root, "saved_network", s_had_saved);
+    const auto saved_networks = SsidManager::GetInstance().GetSsidList();
     auto *saved = cJSON_AddArrayToObject(root, "saved_networks");
-    for (const auto &item : s_saved_networks)
+    for (const auto &item : saved_networks)
         cJSON_AddItemToArray(saved, cJSON_CreateString(item.ssid.c_str()));
     cJSON_AddBoolToObject(root, "finishing", s_finish_at.load() != 0);
     {
@@ -299,6 +301,33 @@ static esp_err_t handler_setup(httpd_req_t *req) {
         cJSON_AddStringToObject(root, "ssid", s_target_ssid.c_str());
     }
     cJSON_AddStringToObject(root, "hotspot", WifiManager::GetInstance().GetApSsid().c_str());
+    return reply_object(req, root);
+}
+
+static esp_err_t handler_network_status(httpd_req_t *req) {
+    if (!token_ok(req)) return send_json(req, 401, "{\"error\":\"unauthorized\"}");
+    auto &wifi = WifiManager::GetInstance();
+    const bool connected = wifi.IsConnected();
+    static const char *internet_states[] = {
+        "offline", "checking", "online", "captive", "no_internet"
+    };
+    auto *root = cJSON_CreateObject();
+    cJSON_AddBoolToObject(root, "connected", connected);
+    cJSON_AddStringToObject(root, "ssid", connected ? wifi.GetSsid().c_str() : "");
+    cJSON_AddStringToObject(root, "ip", connected ? wifi.GetIpAddress().c_str() : "");
+    cJSON_AddNumberToObject(root, "rssi", connected ? wifi.GetRssi() : -127);
+    cJSON_AddNumberToObject(root, "channel", connected ? wifi.GetChannel() : 0);
+    const int internet = static_cast<int>(wifi.GetInternetStatus());
+    cJSON_AddStringToObject(root, "internet",
+                            internet >= 0 && internet < 5 ? internet_states[internet] : "offline");
+    const auto saved_networks = SsidManager::GetInstance().GetSsidList();
+    auto *saved = cJSON_AddArrayToObject(root, "saved_networks");
+    for (const auto &item : saved_networks) {
+        auto *network = cJSON_CreateObject();
+        cJSON_AddStringToObject(network, "ssid", item.ssid.c_str());
+        cJSON_AddBoolToObject(network, "connected", connected && item.ssid == wifi.GetSsid());
+        cJSON_AddItemToArray(saved, network);
+    }
     return reply_object(req, root);
 }
 
@@ -343,7 +372,7 @@ static esp_err_t handler_connect(httpd_req_t *req) {
     if (reuse) {
         const auto *selected = cJSON_GetObjectItemCaseSensitive(root, "ssid");
         if (!selected || cJSON_IsString(selected)) {
-            job->candidates = home_wifi_candidates(s_saved_networks,
+            job->candidates = home_wifi_candidates(SsidManager::GetInstance().GetSsidList(),
                 WifiManager::GetInstance().GetConfigAccessPoints(), selected ? selected->valuestring : "");
             valid = !job->candidates.empty();
         }
@@ -370,6 +399,120 @@ static esp_err_t handler_connect(httpd_req_t *req) {
     return send_json(req, 200, "{\"ok\":true}");
 }
 
+static esp_err_t handler_forget_network(httpd_req_t *req) {
+    if (!token_ok(req)) return send_json(req, 401, "{\"error\":\"unauthorized\"}");
+    if (s_network_state.load() == 1 || s_finish_at.load())
+        return send_json(req, 400, "{\"error\":\"busy\"}");
+    char body[192];
+    const size_t len = static_cast<size_t>(req->content_len);
+    if (len == 0 || len >= sizeof(body)) return send_json(req, 400, "{\"error\":\"size\"}");
+    int received = 0;
+    while (received < static_cast<int>(len)) {
+        const int n = httpd_req_recv(req, body + received, len - received);
+        if (n <= 0) return send_json(req, 400, "{\"error\":\"recv\"}");
+        received += n;
+    }
+    body[received] = '\0';
+    cJSON *root = cJSON_Parse(body);
+    const cJSON *item = root ? cJSON_GetObjectItemCaseSensitive(root, "ssid") : nullptr;
+    if (!cJSON_IsString(item) || !item->valuestring[0] || std::strlen(item->valuestring) > 64) {
+        cJSON_Delete(root);
+        return send_json(req, 400, "{\"error\":\"invalid_network\"}");
+    }
+    const std::string ssid = item->valuestring;
+    cJSON_Delete(root);
+    auto &wifi = WifiManager::GetInstance();
+    if (wifi.IsConnected() && wifi.GetSsid() == ssid)
+        return send_json(req, 400, "{\"error\":\"network_active\"}");
+    const auto networks = SsidManager::GetInstance().GetSsidList();
+    for (size_t i = 0; i < networks.size(); ++i) {
+        if (networks[i].ssid != ssid) continue;
+        SsidManager::GetInstance().RemoveSsid(static_cast<int>(i));
+        s_had_saved = !SsidManager::GetInstance().GetSsidList().empty();
+        return send_json(req, 200, "{\"ok\":true}");
+    }
+    return send_json(req, 404, "{\"error\":\"not_found\"}");
+}
+
+static esp_err_t handler_settings_get(httpd_req_t *req) {
+    if (!token_ok(req)) return send_json(req, 401, "{\"error\":\"unauthorized\"}");
+    settings_snapshot_t values{};
+    settings_get_snapshot(&values);
+    auto *root = cJSON_CreateObject();
+    cJSON_AddNumberToObject(root, "volume", values.volume);
+    cJSON_AddNumberToObject(root, "brightness", values.brightness);
+    cJSON_AddNumberToObject(root, "timeout", values.screen_timeout);
+    cJSON_AddNumberToObject(root, "theme", values.theme);
+    cJSON_AddNumberToObject(root, "home_layout", values.home_layout);
+    cJSON_AddNumberToObject(root, "launcher_style", values.launcher_style);
+    cJSON_AddBoolToObject(root, "late_zi", values.late_zi);
+    cJSON_AddBoolToObject(root, "key_sound", values.key_sound);
+    return reply_object(req, root);
+}
+
+static esp_err_t handler_settings_post(httpd_req_t *req) {
+    if (!token_ok(req)) return send_json(req, 401, "{\"error\":\"unauthorized\"}");
+    char body[512];
+    const size_t len = static_cast<size_t>(req->content_len);
+    if (len == 0 || len >= sizeof(body)) return send_json(req, 400, "{\"error\":\"size\"}");
+    int received = 0;
+    while (received < static_cast<int>(len)) {
+        const int n = httpd_req_recv(req, body + received, len - received);
+        if (n <= 0) return send_json(req, 400, "{\"error\":\"recv\"}");
+        received += n;
+    }
+    body[received] = '\0';
+    cJSON *root = cJSON_Parse(body);
+    if (!root) return send_json(req, 400, "{\"error\":\"json\"}");
+
+    settings_snapshot_t values{};
+    settings_get_snapshot(&values);
+    auto take_int = [&](const char *key, int max, uint32_t *out) {
+        const cJSON *item = cJSON_GetObjectItemCaseSensitive(root, key);
+        if (!item) return true;
+        if (!cJSON_IsNumber(item) || item->valuedouble != item->valueint ||
+            item->valueint < 0 || item->valueint > max) return false;
+        *out = static_cast<uint32_t>(item->valueint);
+        return true;
+    };
+    auto take_bool = [&](const char *key, bool *out) {
+        const cJSON *item = cJSON_GetObjectItemCaseSensitive(root, key);
+        if (!item) return true;
+        if (!cJSON_IsBool(item)) return false;
+        *out = cJSON_IsTrue(item);
+        return true;
+    };
+    uint32_t volume = values.volume, brightness = values.brightness;
+    uint32_t timeout = values.screen_timeout, theme = values.theme;
+    uint32_t home_layout = values.home_layout, launcher_style = values.launcher_style;
+    bool late_zi = values.late_zi, key_sound = values.key_sound;
+    const bool valid =
+        take_int("volume", 100, &volume) &&
+        take_int("brightness", 100, &brightness) &&
+        take_int("timeout", 300, &timeout) &&
+        take_int("theme", UI_THEME_COUNT - 1, &theme) &&
+        take_int("home_layout", HOME_LAYOUT_COUNT - 1, &home_layout) &&
+        take_int("launcher_style", LAUNCHER_STYLE_COUNT - 1, &launcher_style) &&
+        take_bool("late_zi", &late_zi) &&
+        take_bool("key_sound", &key_sound);
+    cJSON_Delete(root);
+    if (!valid) return send_json(req, 400, "{\"error\":\"invalid_settings\"}");
+    settings_snapshot_t next{};
+    next.volume = static_cast<uint8_t>(volume);
+    next.brightness = static_cast<uint8_t>(brightness);
+    next.screen_timeout = static_cast<uint16_t>(timeout);
+    next.theme = static_cast<uint8_t>(theme);
+    next.home_layout = static_cast<uint8_t>(home_layout);
+    next.launcher_style = static_cast<uint8_t>(launcher_style);
+    next.late_zi = late_zi;
+    next.key_sound = key_sound;
+    if (!settings_snapshot_valid(&next))
+        return send_json(req, 400, "{\"error\":\"invalid_settings\"}");
+    if (!settings_save_snapshot(&next))
+        return send_json(req, 500, "{\"error\":\"settings_save\"}");
+    return send_json(req, 200, "{\"ok\":true}");
+}
+
 static esp_err_t handler_finish(httpd_req_t *req) {
     if (!token_ok(req)) return send_json(req, 401, "{\"error\":\"unauthorized\"}");
     const auto state = s_network_state.load();
@@ -383,8 +526,7 @@ esp_err_t home_upload_start(void) {
     if (s_server) return ESP_OK;
     if (!WifiManager::GetInstance().IsConfigMode()) return ESP_ERR_INVALID_STATE;
     s_network_state = 0; s_finish_at = 0; s_target_ssid.clear();
-    s_saved_networks = SsidManager::GetInstance().GetSsidList();
-    s_had_saved = !s_saved_networks.empty();
+    s_had_saved = !SsidManager::GetInstance().GetSsidList().empty();
 
     // 每个上传窗口换一个 token(见 token_ok 注释)。用 esp_fill_random 而非
     // esp_random():后者在同批 IDF 头文件组合下出现过未声明的编译问题,
@@ -395,7 +537,7 @@ esp_err_t home_upload_start(void) {
 
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.stack_size = 6144;
-    config.max_uri_handlers = 13;
+    config.max_uri_handlers = 17;
     // 10 lwIP sockets total: leave room for DNS, SNTP, control/listen sockets,
     // and a new accept before LRU eviction. Phone OS probes also use HTTP.
     config.max_open_sockets = 3;
@@ -421,6 +563,10 @@ esp_err_t home_upload_start(void) {
     const httpd_uri_t setup_uri = {"/api/setup", HTTP_GET, handler_setup, NULL};
     const httpd_uri_t networks_uri = {"/api/networks", HTTP_GET, handler_networks, NULL};
     const httpd_uri_t connect_uri = {"/api/connect", HTTP_POST, handler_connect, NULL};
+    const httpd_uri_t network_status_uri = {"/api/network-status", HTTP_GET, handler_network_status, NULL};
+    const httpd_uri_t forget_uri = {"/api/forget-network", HTTP_POST, handler_forget_network, NULL};
+    const httpd_uri_t settings_get_uri = {"/api/settings", HTTP_GET, handler_settings_get, NULL};
+    const httpd_uri_t settings_post_uri = {"/api/settings", HTTP_POST, handler_settings_post, NULL};
     const httpd_uri_t finish_uri = {"/api/finish", HTTP_POST, handler_finish, NULL};
     const httpd_uri_t captive_uri = {"/*", HTTP_GET, handler_captive, NULL};
     // 2026-09-13 修复(B8):注册返回值必须检查。原来四个 handler 全丢返回值,
@@ -431,7 +577,12 @@ esp_err_t home_upload_start(void) {
         {&photo_get, "GET /api/profile-photo"}, {&photo_post, "POST /api/profile-photo"},
         {&photo_delete, "DELETE /api/profile-photo"},
         {&setup_uri, "GET /api/setup"}, {&networks_uri, "GET /api/networks"},
-        {&connect_uri, "POST /api/connect"}, {&finish_uri, "POST /api/finish"},
+        {&connect_uri, "POST /api/connect"},
+        {&network_status_uri, "GET /api/network-status"},
+        {&forget_uri, "POST /api/forget-network"},
+        {&settings_get_uri, "GET /api/settings"},
+        {&settings_post_uri, "POST /api/settings"},
+        {&finish_uri, "POST /api/finish"},
         {&captive_uri, "captive portal"},
     };
     for (const auto &r : routes) {
@@ -457,8 +608,6 @@ void home_upload_stop(void) {
     s_server = NULL;
     home_photo_abort_upload();
     while (s_network_state.load() == 1) vTaskDelay(pdMS_TO_TICKS(20));
-    for (auto &item : s_saved_networks) std::fill(item.password.begin(), item.password.end(), '\0');
-    s_saved_networks.clear();
     s_finish_at = 0;
     s_token = 0;          // 窗口关闭即作废,旧链接立刻失效
     ESP_LOGI(TAG, "Upload server stopped");

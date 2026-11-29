@@ -44,6 +44,8 @@ class Element {
     this.options = [];
     this.hidden = false;
     this.disabled = false;
+    this.checked = false;
+    this.className = '';
     this.classList = { toggle() {} };
     this.type = 'password';
   }
@@ -105,6 +107,7 @@ const phoneWindow = {
   crypto: require('node:crypto').webcrypto,
   createImageBitmap: async () => ({ width: 90, height: 120 }),
   location: { origin: 'http://192.168.4.1', protocol: 'http:' },
+  confirm: () => true,
 };
 
 const context = vm.createContext({
@@ -151,8 +154,36 @@ const context = vm.createContext({
         saved_network: saved,
         saved_networks: saved ? ['Absent Wi-Fi', 'Test Wi-Fi'] : [],
         ssid: 'Test Wi-Fi',
+        internet: state === 'connected' ? 'online' : 'offline',
       };
     }
+    if (url.startsWith('/api/network-status')) {
+      result = {
+        connected: state === 'connected',
+        ssid: state === 'connected' ? 'Test Wi-Fi' : '',
+        ip: state === 'connected' ? '192.168.1.50' : '',
+        rssi: -52,
+        channel: 6,
+        internet: state === 'connected' ? 'online' : 'offline',
+        saved_networks: saved ? [
+          { ssid: 'Absent Wi-Fi', connected: false },
+          { ssid: 'Test Wi-Fi', connected: state === 'connected' },
+        ] : [],
+      };
+    }
+    if (url.startsWith('/api/settings') && !options.method) {
+      result = {
+        volume: 80,
+        brightness: 60,
+        timeout: 60,
+        theme: 0,
+        home_layout: 0,
+        launcher_style: 0,
+        late_zi: false,
+        key_sound: true,
+      };
+    }
+    if (url.startsWith('/api/forget-network')) result = { ok: true };
     if (url.startsWith('/api/connect') && connectError) {
       ok = false;
       result = { error: connectError };
@@ -326,7 +357,44 @@ const posts = () => requests.filter(request => request.options.method === 'POST'
   'deleting the profile photo uses the authenticated DELETE endpoint');
   assert.equal(get('photoBadge').textContent, '未设置');
 
-  console.log('Phone setup: Wi-Fi, cities, profile text and colorful 3:4 RGB565 photo: PASS');
+  state = 'connected';
+  saved = true;
+  await context.openMoreSettings();
+  assert.equal(get('step2').hidden, true);
+  assert.equal(get('moreSettings').hidden, false);
+  assert.equal(get('settingBrightness').value, '60');
+  assert.equal(get('settingKeySound').checked, true);
+  assert.match(get('networkDeviceSummary').textContent, /Test Wi-Fi/);
+
+  get('settingVolume').value = '40';
+  get('settingVolume').oninput();
+  get('settingBrightness').value = '80';
+  get('settingTimeout').value = '120';
+  get('settingTheme').value = '4';
+  get('settingHomeLayout').value = '3';
+  get('settingLauncherStyle').value = '2';
+  get('settingKeySound').checked = false;
+  get('settingLateZi').checked = true;
+  await get('saveSettings').onclick();
+  const settingsRequest = posts().find(entry => entry.url.startsWith('/api/settings')).options;
+  assert.deepEqual(JSON.parse(settingsRequest.body), {
+    volume: 40,
+    brightness: 80,
+    timeout: 120,
+    theme: 4,
+    home_layout: 3,
+    launcher_style: 2,
+    late_zi: true,
+    key_sound: false,
+  });
+  assert.match(get('settingsStatus').textContent, /已保存/);
+
+  await context.forgetNetwork('Absent Wi-Fi');
+  const forget = posts().find(entry => entry.url.startsWith('/api/forget-network')).options;
+  assert.equal(JSON.parse(forget.body).ssid, 'Absent Wi-Fi');
+  assert.match(get('savedNetworkStatus').textContent, /已删除/);
+
+  console.log('Phone setup: Wi-Fi, cities, profile, RGB565 photo and device settings: PASS');
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;

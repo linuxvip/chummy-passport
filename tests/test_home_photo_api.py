@@ -16,9 +16,14 @@ assert "handler_profile_photo_post" in upload
 assert "handler_profile_photo_delete" in upload
 assert upload.count('"/api/profile-photo"') >= 3
 assert "if (!token_ok(req))" in upload
-assert "config.max_uri_handlers = 13;" in upload
+assert "config.max_uri_handlers = 17;" in upload
 assert "content_len" in upload and "HOME_PROFILE_PHOTO_BYTES" in upload
 assert "uint8_t chunk[512]" in upload
+for route in ("/api/settings", "/api/network-status", "/api/forget-network"):
+    assert route in upload
+assert "settings_get_snapshot" in upload
+assert "settings_save_snapshot" in upload
+assert "if (!token_ok(req))" in upload
 
 assert "#define HOME_PROFILE_PHOTO_BYTES" in header
 assert "#define HOME_PROFILE_PHOTO_W 108" in header
@@ -35,4 +40,4 @@ assert "file_has_size(kTmpPath, s_total_bytes)" in photo
 assert "scale_legacy_upload_locked" in photo
 assert "profile-photo.scaled" in photo
 
-print("Profile photo API: authenticated GET/POST/DELETE, exact size and staged replacement PASS")
+print("Phone APIs: authenticated profile photo, device settings and network management PASS")

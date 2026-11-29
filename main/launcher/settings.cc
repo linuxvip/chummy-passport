@@ -71,20 +71,38 @@ T next_value(const T (&values)[N], T current) {
     return values[0];
 }
 
-void save_all() {
+settings_snapshot_t current_snapshot() {
+    settings_snapshot_t values{};
+    values.volume = s_volume;
+    values.brightness = s_brightness;
+    values.screen_timeout = s_timeout;
+    values.theme = static_cast<uint8_t>(s_theme);
+    values.home_layout = static_cast<uint8_t>(s_home_layout);
+    values.launcher_style = static_cast<uint8_t>(s_launcher_style);
+    values.late_zi = s_late_zi;
+    values.key_sound = ui_sfx_enabled();
+    return values;
+}
+
+bool write_snapshot(const settings_snapshot_t &values) {
     nvs_handle_t handle;
-    if (nvs_open(kNvsNamespace, NVS_READWRITE, &handle) != ESP_OK) return;
-    esp_err_t result = nvs_set_u8(handle, "volume", s_volume);
-    if (result == ESP_OK) result = nvs_set_u8(handle, "brightness", s_brightness);
-    if (result == ESP_OK) result = nvs_set_u16(handle, "timeout", s_timeout);
-    if (result == ESP_OK) result = nvs_set_u8(handle, "theme", static_cast<uint8_t>(s_theme));
-    if (result == ESP_OK) result = nvs_set_u8(handle, "home_layout", static_cast<uint8_t>(s_home_layout));
-    if (result == ESP_OK) result = nvs_set_u8(handle, "launcher_style", static_cast<uint8_t>(s_launcher_style));
-    if (result == ESP_OK) result = nvs_set_u8(handle, "late_zi", s_late_zi ? 1 : 0);
-    if (result == ESP_OK) result = nvs_set_u8(handle, "key_sound", ui_sfx_enabled() ? 1 : 0);
+    if (nvs_open(kNvsNamespace, NVS_READWRITE, &handle) != ESP_OK) return false;
+    esp_err_t result = nvs_set_u8(handle, "volume", values.volume);
+    if (result == ESP_OK) result = nvs_set_u8(handle, "brightness", values.brightness);
+    if (result == ESP_OK) result = nvs_set_u16(handle, "timeout", values.screen_timeout);
+    if (result == ESP_OK) result = nvs_set_u8(handle, "theme", values.theme);
+    if (result == ESP_OK) result = nvs_set_u8(handle, "home_layout", values.home_layout);
+    if (result == ESP_OK) result = nvs_set_u8(handle, "launcher_style", values.launcher_style);
+    if (result == ESP_OK) result = nvs_set_u8(handle, "late_zi", values.late_zi ? 1 : 0);
+    if (result == ESP_OK) result = nvs_set_u8(handle, "key_sound", values.key_sound ? 1 : 0);
     if (result == ESP_OK) result = nvs_commit(handle);
     nvs_close(handle);
     if (result != ESP_OK) ESP_LOGW(kTag, "Failed to save settings: %s", esp_err_to_name(result));
+    return result == ESP_OK;
+}
+
+void save_all() {
+    write_snapshot(current_snapshot());
 }
 
 void apply_settings() {
@@ -447,6 +465,33 @@ uint8_t settings_get_brightness(void) { return s_brightness; }
 bool settings_get_late_zi(void) { return s_late_zi; }
 home_layout_t settings_get_home_layout(void) { return s_home_layout; }
 launcher_style_t settings_get_launcher_style(void) { return s_launcher_style; }
+void settings_get_snapshot(settings_snapshot_t *out) {
+    if (out) *out = current_snapshot();
+}
+bool settings_snapshot_valid(const settings_snapshot_t *in) {
+    if (!in || in->volume > 100) return false;
+    bool brightness_ok = false;
+    for (uint8_t value : kBrightness) brightness_ok = brightness_ok || in->brightness == value;
+    bool timeout_ok = false;
+    for (uint16_t value : kTimeouts) timeout_ok = timeout_ok || in->screen_timeout == value;
+    return brightness_ok && timeout_ok &&
+           in->theme < UI_THEME_COUNT &&
+           in->home_layout < HOME_LAYOUT_COUNT &&
+           in->launcher_style < LAUNCHER_STYLE_COUNT;
+}
+bool settings_save_snapshot(const settings_snapshot_t *in) {
+    if (!settings_snapshot_valid(in) || !write_snapshot(*in)) return false;
+    s_volume = in->volume;
+    s_brightness = in->brightness;
+    s_timeout = in->screen_timeout;
+    s_theme = static_cast<ui_theme_t>(in->theme);
+    s_home_layout = static_cast<home_layout_t>(in->home_layout);
+    s_launcher_style = static_cast<launcher_style_t>(in->launcher_style);
+    s_late_zi = in->late_zi;
+    ui_sfx_set_enabled(in->key_sound);
+    apply_settings();
+    return true;
+}
 bool settings_save_volume(uint8_t percent) {
     if (percent > 100 || !save_percent("volume", percent)) return false;
     s_volume = percent;

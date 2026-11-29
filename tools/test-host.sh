@@ -32,6 +32,7 @@ python3 tools/generate_ui_sfx.py --check
 python3 tests/test_theme_palette.py
 python3 tests/test_home_layout.py
 python3 tests/test_home_photo_api.py
+python3 tests/test_phone_settings.py
 "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined \
     -DHOME_PHOTO_BASE_PATH='"/tmp/passport-home-photo-test"' \
     -Itests/home_photo_mocks -Imain \
