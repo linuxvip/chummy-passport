@@ -50,7 +50,7 @@ assert "lv_obj_set_size(tile.label, kGridTileW, 16);" in launcher
 
 app_array = registry.split("const passport_app_t *s_apps[] = {", 1)[1].split("};", 1)[0]
 registered = re.findall(r"&g_(\w+)_app", app_array)
-assert len(registered) == 10
+assert len(registered) == 11
 assert len(registered) <= max_tiles
 
 assert "LAUNCHER_STYLE_FLOW = 0" in style_header
@@ -106,10 +106,10 @@ assert network_columns == 3 and network_rows == 3
 assert network_icon == 56
 assert "constexpr int kMaxTiles = kColumns * kRows;" in network
 assert "constexpr int kPageSize = kMaxTiles;" in network
-assert "constexpr int kEntryCount = 12;" in network
+assert "constexpr int kEntryCount = 13;" in network
 assert "constexpr int kPageCount = (kEntryCount + kPageSize - 1) / kPageSize;" in network
 network_entries_block = network.split("constexpr passport_app_id_t kEntries[kEntryCount] = {", 1)[1].split("};", 1)[0]
-assert len(re.findall(r"APP_ID_[A-Z_]+", network_entries_block)) == 12
+assert len(re.findall(r"APP_ID_[A-Z_]+", network_entries_block)) == 13
 assert "gradient_box(" in network
 assert "draw_tile_icon" in network
 assert "pen.ring(1, 1, 42, 42, 10, 2, palette.accent);" in network

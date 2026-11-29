@@ -92,6 +92,11 @@ python3 tests/test_liuyao_ui.py
     -lm -o "$test_dir/calendar-core"
 "$test_dir/calendar-core"
 python3 tests/test_calendar_ui.py
+"${CC:-cc}" -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined \
+    -Imain tests/test_xinghai.c main/apps/xinghai/xinghai_core.c \
+    -lm -o "$test_dir/xinghai-core"
+"$test_dir/xinghai-core"
+python3 tests/test_xinghai_ui.py
 python3 tests/test_radio_catalog.py
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined -g \
     -Imain tests/test_radio_hls.cc -o "$test_dir/radio-hls"

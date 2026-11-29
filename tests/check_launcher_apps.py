@@ -52,5 +52,5 @@ assert '#include "esp_heap_caps.h"' in launcher
 assert 'constexpr size_t kEntryCardAnimMinLargest = 96 * 1024;' in launcher
 assert 'heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)' in launcher
 assert 'Entry: low heap, icon scale only' in launcher
-assert 'kMaxTiles = 10' in launcher
+assert 'kMaxTiles = 11' in launcher
 print(f'Launcher: {len(registered)} titles fit Flow and grid fonts, wheel motion and entry animation: PASS')

@@ -28,7 +28,7 @@ constexpr int kCardH = 295;
 constexpr int kCardStep = 295;
 constexpr int kIconSize = 64;
 constexpr int kGlyphSpan = 54;
-constexpr size_t kMaxTiles = 10;
+constexpr size_t kMaxTiles = 11;
 constexpr size_t kGridColumns = 3;
 constexpr size_t kGridRows = 4;
 constexpr size_t kGridMaxTiles = 12;
@@ -135,6 +135,7 @@ IconPalette icon_palette(passport_app_id_t id) {
         case APP_ID_BAZI: return {0xF17D66, 0x45211D, 0xA34B3E, 0xF1DDD7};
         case APP_ID_LIUYAO: return {0x39C7C3, 0x123C3C, 0x14777A, 0xD8EEEB};
         case APP_ID_CALENDAR: return {0x7DBCF6, 0x18364E, 0x3C6690, 0xDDE9F3};
+        case APP_ID_XINGHAI: return {0x8CF5A6, 0x0B2618, 0x2C6E48, 0xDCEFE2};
         case APP_ID_REMOTE: return {0x69E5C1, 0x173A35, 0x1E735D, 0xD8F0E8};
         case APP_ID_SETTINGS: return {0xB0C2CE, 0x28343C, 0x58635D, 0xE4E7E3};
         default: return {0xD9CFB9, 0x29343B, 0x5B5145, 0xE4E7E3};
@@ -312,6 +313,25 @@ constexpr IconGlyph kIconGlyphs[] = {
         "..#...#...#...#..",
         "..#...#...#...#..",
         "..############...",
+        ".................",
+        ".................",
+        ".................",
+    }},
+    {APP_ID_XINGHAI, {  // two paddles and a crossing star
+        ".................",
+        ".................",
+        "..#...........#..",
+        "..#...........#..",
+        "..#....###....#..",
+        "..#.....#.....#..",
+        "..#.....#.....#..",
+        "..#...........#..",
+        "..#...........#..",
+        ".................",
+        ".................",
+        ".................",
+        ".................",
+        ".................",
         ".................",
         ".................",
         ".................",
