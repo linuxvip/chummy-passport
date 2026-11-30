@@ -413,13 +413,6 @@ void scale_animation(void *obj, int32_t value) {
 
 void apply_selection(size_t selected) {
     const size_t page = selected / kPageSize;
-    const size_t page_entries = kEntryCount - page * kPageSize < kPageSize
-                                    ? kEntryCount - page * kPageSize
-                                    : kPageSize;
-    const size_t page_rows =
-        (page_entries + kColumns - 1) / kColumns;
-    const int vertical_offset =
-        static_cast<int>(kRows - page_rows) * (kTileH + kRowGap) / 2;
     for (size_t i = 0; i < kMaxTiles; ++i) {
         Tile &tile = s_tile[i];
         if (tile.icon == nullptr) continue;
@@ -427,22 +420,11 @@ void apply_selection(size_t selected) {
         const bool visible = entry_index < kEntryCount;
         lv_obj_set_flag(tile.box, LV_OBJ_FLAG_HIDDEN, !visible);
         if (!visible) continue;
-        const size_t row = i / kColumns;
-        const size_t row_start = row * kColumns;
-        const size_t row_entries =
-            page_entries - row_start < kColumns
-                ? page_entries - row_start
-                : kColumns;
-        const int row_width =
-            static_cast<int>(row_entries) * kTileW +
-            static_cast<int>(row_entries - 1) * kColumnGap;
-        const int row_left = (240 - row_width) / 2;
-        lv_obj_set_pos(
-            tile.box,
-            row_left + static_cast<int>(i - row_start) *
-                           (kTileW + kColumnGap),
-            kGridTop + vertical_offset +
-                static_cast<int>(row) * (kTileH + kRowGap));
+        const int column = static_cast<int>(i) % kColumns;
+        const int row = static_cast<int>(i) / kColumns;
+        lv_obj_set_pos(tile.box,
+                       kGridLeft + column * (kTileW + kColumnGap),
+                       kGridTop + row * (kTileH + kRowGap));
         tile.id = kEntries[entry_index];
         ui_pixel_label_set_text(tile.label, entry_name(tile.id));
 

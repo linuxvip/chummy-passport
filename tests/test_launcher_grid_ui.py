@@ -113,6 +113,14 @@ assert len(re.findall(r"APP_ID_[A-Z_]+", network_entries_block)) == 13
 assert "gradient_box(" in network
 assert "draw_tile_icon" in network
 assert "pen.ring(1, 1, 42, 42, 10, 2, palette.accent);" in network
+network_selection = network.split("void apply_selection", 1)[1].split(
+    "void focus_pulse", 1
+)[0]
+assert "vertical_offset" not in network_selection
+assert "row_width" not in network_selection
+assert "row_left" not in network_selection
+assert "kGridLeft + column * (kTileW + kColumnGap)" in network_selection
+assert "kGridTop + row * (kTileH + kRowGap)" in network_selection
 assert "network_launcher_build();" in launcher
 assert "network_launcher_show();" in launcher
 assert "network_launcher_on_key(btn, event);" in launcher
