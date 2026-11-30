@@ -5,6 +5,7 @@
 #include "ui_sfx.h"
 #include "boot_splash.h"
 #include "launcher/settings.h"
+#include "launcher/sleep_timer.h"
 #include "launcher/wifi_setup.h"
 #include "apps/home/home_photo.h"
 #include "launcher/power.h"
@@ -312,6 +313,7 @@ static void handle_serial_command(int c) {
     if (c == 'V') { app_registry_switch_to(APP_ID_LIUYAO); return; }
     if (c == 'M') { app_registry_switch_to(APP_ID_REMOTE); return; }
     if (c == 'G') { app_registry_switch_to(APP_ID_XINGHAI); return; }
+    if (c == 'S') { app_registry_switch_to(APP_ID_SETTINGS); return; }
     // Diagnostic equivalent of the resolved physical double-click. It uses
     // the same wake/lifecycle/one-shot conversation path, not a direct mic call.
     if (c == 'x') { app_registry_dispatch_key(BSP_BTN_OK, BTN_EVT_DOUBLE, 600); return; }
@@ -474,6 +476,7 @@ extern "C" void app_main(void) {
 
     // 3. 初始化 Launcher 与应用注册表 (仅载入启动器，不预加载子 App)
     app_registry_init();
+    if (!sleep_timer_init()) ESP_LOGW(TAG, "Sleep timer unavailable");
     // 磷光开机动画(~0.9s,与开机音同步);不再提前初始化/加载 Launcher ——
     // 旧路径会先闪一两帧应用页再跳首页。抽屉首次进入时才会自建界面。
     boot_splash_run();

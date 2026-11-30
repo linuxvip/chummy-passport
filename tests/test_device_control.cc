@@ -10,6 +10,30 @@
 static passport_app_id_t foreground=APP_ID_XIAOZHI;
 static bool navigation_pending=false, mock_alarm=false;
 static unsigned switches=0, ui_volume=0;
+static bool mock_sleep_active=false;
+static uint16_t mock_sleep_minutes=0;
+static uint32_t mock_sleep_remaining=0;
+static sleep_timer_action_t mock_sleep_action=SLEEP_TIMER_POWER_OFF;
+extern "C" bool sleep_timer_init(void){return true;}
+extern "C" bool sleep_timer_set(uint16_t minutes,sleep_timer_action_t action){
+    mock_sleep_active=true;mock_sleep_minutes=minutes;
+    mock_sleep_remaining=minutes*60u;mock_sleep_action=action;return true;
+}
+extern "C" void sleep_timer_cancel(void){
+    mock_sleep_active=false;mock_sleep_remaining=0;
+}
+extern "C" bool sleep_timer_active(void){return mock_sleep_active;}
+extern "C" uint32_t sleep_timer_remaining_seconds(void){return mock_sleep_remaining;}
+extern "C" uint16_t sleep_timer_minutes(void){return mock_sleep_minutes;}
+extern "C" sleep_timer_action_t sleep_timer_action(void){return mock_sleep_action;}
+extern "C" const char *sleep_timer_action_name(sleep_timer_action_t action){
+    return action==SLEEP_TIMER_SCREEN_OFF?"熄屏":action==SLEEP_TIMER_RESTART?"重启":"关机";
+}
+extern "C" void sleep_timer_ui_open(void){}
+extern "C" void sleep_timer_ui_close(void){}
+extern "C" bool sleep_timer_ui_active(void){return false;}
+extern "C" void sleep_timer_ui_on_key(uint8_t,app_btn_event_t){}
+extern "C" void sleep_timer_ui_back(void){}
 static bool display_locked=false, display_available=true, screen_on=false;
 bool bsp_lvgl_lock(int){if(!display_available)return false;display_locked=true;return true;}
 void bsp_lvgl_unlock(){assert(display_locked);display_locked=false;}
@@ -74,6 +98,14 @@ int main(){
     invoke("self.audio.set_volume",R"({"delta":10})");assert(s_volume==65);
     invoke("self.audio.set_volume",R"({"delta":100})");assert(s_volume==100);
     invoke("self.audio.set_volume",R"({"percent":0})");assert(s_volume==0);
+    answer=invoke("self.power.sleep_timer",R"({"operation":"set","minutes":30,"action":"power_off"})");
+    assert(answer.find("\"isError\":false")!=std::string::npos&&mock_sleep_active);
+    assert(mock_sleep_minutes==30&&mock_sleep_remaining==1800);
+    assert(mock_sleep_action==SLEEP_TIMER_POWER_OFF);
+    answer=invoke("self.power.sleep_timer",R"({"operation":"status"})");
+    assert(answer.find("1800")!=std::string::npos);
+    answer=invoke("self.power.sleep_timer",R"({"operation":"cancel"})");
+    assert(!mock_sleep_active);
     s_outdoor_until_us=monotonic_us+120000000;
     invoke("self.screen.set_brightness",R"({"percent":35})");assert(s_brightness==35&&master_brightness==35&&s_outdoor_until_us==0);
     s_volume=80;s_brightness=80;settings_bootstrap();assert(s_volume==0&&s_brightness==35);
@@ -203,11 +235,11 @@ int main(){
     answer=invoke("self.audio.set_volume",R"({"percent":90})");assert(answer.find("\"isError\":true")!=std::string::npos);
     poll();assert(s_volume==0);mock_delay_hook=poll;
     bool rpc_error=false;
-    for(unsigned page=0;page<19;++page){
+    for(unsigned page=0;page<20;++page){
         auto out=reminders::mcp_result("tools/list",("{\"cursor\":\""+std::to_string(page)+"\"}").c_str(),&rpc_error);
         auto *json=cJSON_Parse(out.c_str());assert(!rpc_error&&cJSON_GetArraySize(cJSON_GetObjectItem(json,"tools"))==1);
         assert(out.size()<1800); // each tool page fits the real receive limit
-        assert(bool(cJSON_GetObjectItem(json,"nextCursor"))==(page<18));cJSON_Delete(json);
+        assert(bool(cJSON_GetObjectItem(json,"nextCursor"))==(page<19));cJSON_Delete(json);
     }
-    puts("Device control: saved settings, guarded navigation, timeout, voice music/radio handover, in-session search, low-battery brightness, AIHOT news and nineteen-tool discovery PASS");
+    puts("Device control: saved settings, guarded navigation, timeout, voice music/radio handover, in-session search, low-battery brightness, AIHOT news and twenty-tool discovery PASS");
 }

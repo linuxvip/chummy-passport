@@ -1,6 +1,6 @@
 #include "radio_ui.h"
 
-#include "radio_sleep_timer.h"
+#include "launcher/sleep_timer.h"
 #include "bsp_battery.h"
 #include "bsp_display.h"
 #include "freertos/FreeRTOS.h"
@@ -335,7 +335,7 @@ void apply_playback() {
 
 void apply_sleep_timer() {
     if (!s_sleep_timer || !s_status) return;
-    const uint32_t seconds=radio_sleep_timer_remaining_seconds(),now=lv_tick_get();
+    const uint32_t seconds=sleep_timer_remaining_seconds(),now=lv_tick_get();
     const bool volume=s_volume_until && (int32_t)(s_volume_until-now)>0;
     const bool visible=s_network_connected&&s_playback_state!=RadioPlaybackState::Error&&(volume||seconds>0);
     lv_obj_set_flag(s_sleep_timer,LV_OBJ_FLAG_HIDDEN,!visible);

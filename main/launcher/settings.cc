@@ -4,6 +4,7 @@
 #include "launcher/app_registry.h"
 #include "launcher/wifi_picker.h"
 #include "launcher/network_diagnostics.h"
+#include "launcher/sleep_timer.h"
 #include "esp_timer.h"
 #include <atomic>
 #include "bsp_audio.h"
@@ -32,7 +33,7 @@ constexpr char kNvsNamespace[] = "system_prefs";
 constexpr uint8_t kVolumeStep = 10;
 constexpr uint8_t kBrightness[] = {20, 40, 60, 80, 100};
 constexpr uint16_t kTimeouts[] = {0, 15, 30, 60, 120, 300};
-constexpr size_t kRowCount = 12;
+constexpr size_t kRowCount = 13;
 
 uint8_t s_volume = 80;
 uint8_t s_brightness = 80;
@@ -120,7 +121,7 @@ void refresh_ui() {
         const size_t first = s_selected < 7 ? 0 : kRowCount - 7;
         lv_obj_set_flag(s_rows[i], LV_OBJ_FLAG_HIDDEN, s_reset_pending || i < first || i >= first + 7);
         if (i >= first) lv_obj_set_y(s_rows[i], 38 + static_cast<int>(i - first) * 29);
-        const uint32_t focus = s_reset_pending && i == 11 ? UI_DANGER : UI_ACCENT;
+        const uint32_t focus = s_reset_pending && i == 12 ? UI_DANGER : UI_ACCENT;
         ui_pixel_bg_color(s_rows[i], selected ? focus : UI_BG);
         ui_pixel_text_color(s_names[i], selected ? UI_ON_ACCENT : UI_TEXT);
         ui_pixel_text_color(s_values[i], selected ? UI_ON_ACCENT : UI_TEXT_DIM);
@@ -138,21 +139,31 @@ void refresh_ui() {
         std::snprintf(value, sizeof(value), "%u 秒", static_cast<unsigned>(s_timeout));
         lv_label_set_text(s_values[2], value);
     }
-    lv_label_set_text(s_values[3], ui_theme_name(s_theme));
-    lv_label_set_text(s_values[4], home_layout_name(s_home_layout));
-    lv_label_set_text(s_values[5], launcher_style_name(s_launcher_style));
-    lv_label_set_text(s_values[6], s_late_zi ? "晚子时" : "早子时");
-    lv_label_set_text(s_values[7], ui_sfx_enabled() ? "开" : "关");
-    lv_label_set_text(s_values[8], "打开");
+    if (sleep_timer_active() && sleep_timer_remaining_seconds()) {
+        const uint32_t seconds = sleep_timer_remaining_seconds();
+        const uint32_t remaining_minutes = (seconds + 59) / 60;
+        std::snprintf(value, sizeof(value), "%u分·%s",
+                      static_cast<unsigned>(remaining_minutes),
+                      sleep_timer_action_name(sleep_timer_action()));
+        lv_label_set_text(s_values[3], value);
+    } else {
+        lv_label_set_text(s_values[3], "关闭");
+    }
+    lv_label_set_text(s_values[4], ui_theme_name(s_theme));
+    lv_label_set_text(s_values[5], home_layout_name(s_home_layout));
+    lv_label_set_text(s_values[6], launcher_style_name(s_launcher_style));
+    lv_label_set_text(s_values[7], s_late_zi ? "晚子时" : "早子时");
+    lv_label_set_text(s_values[8], ui_sfx_enabled() ? "开" : "关");
     lv_label_set_text(s_values[9], "打开");
-    lv_label_set_text(s_values[10], "查看");
-    lv_label_set_text(s_values[11], s_reset_pending ? "再次确定" : "恢复");
+    lv_label_set_text(s_values[10], "打开");
+    lv_label_set_text(s_values[11], "查看");
+    lv_label_set_text(s_values[12], s_reset_pending ? "再次确定" : "恢复");
     static const char *hints[kRowCount] = {
         "确定后上下调音量", "长按下键满亮两分钟",
-        "确定切换熄屏时间", "确定切换主题", "确定切换首页样式",
-        "确定切换应用选择页风格", "确定切换干支日子时规则", "轻触反馈",
-        "手机配网、资料与城市", "设备选网与已存网络",
-        "查看网络、时间与电量", "仅恢复设备设置"
+        "确定切换熄屏时间", "设置本次开机的睡前动作",
+        "确定切换主题", "确定切换首页样式", "确定切换应用选择页风格",
+        "确定切换干支日子时规则", "轻触反馈", "手机配网、资料与城市",
+        "设备选网与已存网络", "查看网络、时间与电量", "仅恢复设备设置"
     };
     lv_obj_set_flag(s_confirm, LV_OBJ_FLAG_HIDDEN, !s_reset_pending);
     lv_obj_set_flag(s_help, LV_OBJ_FLAG_HIDDEN, s_reset_pending);
@@ -204,8 +215,9 @@ void create_ui() {
     ui_pixel_battery_set(&s_battery, bsp_battery_soc());
 
     static const char *labels[kRowCount] = {
-        "音量", "屏幕亮度", "自动熄屏", "外观主题", "首页样式", "应用页样式",
-        "子时规则", "按键音效", "手机设置", "无线网络", "网络与时间", "恢复默认"
+        "音量", "屏幕亮度", "自动熄屏", "睡眠定时", "外观主题", "首页样式",
+        "应用页样式", "子时规则", "按键音效", "手机设置", "无线网络",
+        "网络与时间", "恢复默认"
     };
     for (size_t i = 0; i < kRowCount; ++i) {
         const int y = 38 + static_cast<int>(i) * 29;
@@ -269,6 +281,7 @@ void settings_stop() {
         s_volume_editing = false;
         save_all();
     }
+    sleep_timer_ui_close();
     bsp_lvgl_lock(-1);
     if (s_battery_timer) {lv_timer_delete(s_battery_timer);s_battery_timer = nullptr;}
     if (s_screen) {
@@ -285,6 +298,14 @@ void settings_stop() {
 }
 
 void settings_on_key(uint8_t btn, app_btn_event_t event, uint16_t) {
+    if (sleep_timer_ui_active()) {
+        sleep_timer_ui_on_key(btn, event);
+        if (!sleep_timer_ui_active()) {
+            s_selected = 3;
+            settings_start();
+        }
+        return;
+    }
     if (wifi_picker_active()) {
         wifi_picker_key(btn, event);
         if (!wifi_picker_active()) settings_start();
@@ -327,33 +348,36 @@ void settings_on_key(uint8_t btn, app_btn_event_t event, uint16_t) {
             case 1: s_brightness = next_value(kBrightness, s_brightness); break;
             case 2: s_timeout = next_value(kTimeouts, s_timeout); break;
             case 3:
+                sleep_timer_ui_open();
+                return;
+            case 4:
                 s_theme = static_cast<ui_theme_t>((static_cast<unsigned>(s_theme) + 1) % UI_THEME_COUNT);
                 rebuild = true;
                 break;
-            case 4:
+            case 5:
                 s_home_layout = static_cast<home_layout_t>(
                     (static_cast<unsigned>(s_home_layout) + 1) % HOME_LAYOUT_COUNT);
                 break;
-            case 5:
+            case 6:
                 s_launcher_style = static_cast<launcher_style_t>(
                     (static_cast<unsigned>(s_launcher_style) + 1) % LAUNCHER_STYLE_COUNT);
                 break;
-            case 6:
+            case 7:
                 s_late_zi = !s_late_zi;
                 break;
-            case 7:
+            case 8:
                 ui_sfx_set_enabled(!ui_sfx_enabled());
                 break;
-            case 8:
+            case 9:
                 app_registry_switch_to(APP_ID_WIFI);
                 return;
-            case 9:
+            case 10:
                 settings_stop();
                 if (!wifi_picker_open()) settings_start();
                 return;
-            case 10:
-                settings_stop(); network_diagnostics_open(); return;
             case 11:
+                settings_stop(); network_diagnostics_open(); return;
+            case 12:
                 if (!s_reset_pending) {
                     s_reset_pending = true;
                     bsp_lvgl_lock(-1);
@@ -398,6 +422,18 @@ void settings_on_key(uint8_t btn, app_btn_event_t event, uint16_t) {
         ui_pixel_focus_feedback(s_rows[s_selected]);
     }
     bsp_lvgl_unlock();
+}
+
+bool settings_on_back() {
+    if (sleep_timer_ui_active()) {
+        sleep_timer_ui_back();
+        if (!sleep_timer_ui_active()) {
+            s_selected = 3;
+            settings_start();
+        }
+        return true;
+    }
+    return false;
 }
 
 }  // namespace
@@ -523,4 +559,5 @@ const passport_app_t g_settings_app = {
     .stop = settings_stop,
     .on_key = settings_on_key,
     .prepare_stop = []() { return !wifi_picker_busy(); },
+    .on_back = settings_on_back,
 };

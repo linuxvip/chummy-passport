@@ -10,6 +10,7 @@
 #include "bsp_display.h"
 #include "display_text.h"
 #include "launcher/app_registry.h"
+#include "launcher/sleep_timer.h"
 #include "ssid_text.h"
 #include "ui_pixel.h"
 #include "wifi_manager.h"
@@ -63,6 +64,7 @@ struct Snapshot {
     char lyrics[3][Lyrics::kLineBytes + 1]{};
     char note[40]{};
     uint32_t elapsed = 0;
+    uint32_t sleep_remaining = 0;
 };
 static_assert(sizeof(Snapshot) <= 2048, "UI snapshot must fit the LVGL stack");
 
@@ -157,6 +159,12 @@ void snapshot(Model &m, Snapshot &v, uint32_t now) {
         if (m.volume_notice) std::snprintf(v.status, sizeof(v.status), "音量 %u%%", unsigned(bsp_audio_get_master_volume()));
         else std::snprintf(v.status, sizeof(v.status), "%s", m.session ? (player_buffering() ? "缓冲中" : "播放中") : m.paused ? "已暂停" : "准备中");
         std::snprintf(v.note, sizeof(v.note), "%s", m.player_note);
+        v.sleep_remaining = sleep_timer_remaining_seconds();
+        if (!v.note[0] && v.sleep_remaining) {
+            std::snprintf(v.note, sizeof(v.note), "睡前 %02u:%02u",
+                          static_cast<unsigned>(v.sleep_remaining / 60),
+                          static_cast<unsigned>(v.sleep_remaining % 60));
+        }
         if (m.lyrics_ready && s_lyrics->count()) {
             const int cur = s_lyrics->line_at(v.elapsed + 300);
             // LRC often inserts blank timestamps between phrases. Keep the last
@@ -232,6 +240,9 @@ void render_player(const Snapshot &v) {
     lv_obj_set_width(s_bar_fill, std::max(1, width));
     ui_pixel_label_set_text(s_state, v.status);
     shown_text(s_note, v.note, 13);
+    ui_pixel_text_color(
+        s_note,
+        v.sleep_remaining && v.sleep_remaining <= 60 ? UI_DANGER : UI_WARNING);
     for (int i = 0; i < 3; ++i) shown_text(s_lyric[i], v.lyrics[i], 10 + i);
     if (v.note[0]) lv_obj_add_flag(s_lyric[2], LV_OBJ_FLAG_HIDDEN);
     else lv_obj_remove_flag(s_lyric[2], LV_OBJ_FLAG_HIDDEN);

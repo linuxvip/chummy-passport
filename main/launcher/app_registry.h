@@ -29,6 +29,9 @@ passport_app_id_t app_registry_take_clean_launch(void);
 
 // 切换前台应用（若传入 APP_ID_LAUNCHER 则返回主菜单）
 void app_registry_switch_to(passport_app_id_t id);
+// Schedule an orderly switch for the input task; false if the lifecycle lock
+// is momentarily busy. The caller, not the small system task, owns retrying.
+bool app_registry_request_switch(passport_app_id_t id);
 // Run from the input task's full-size stack, never from sys_mon or LVGL.
 void app_registry_process_pending_switch(void);
 // Phone setup's background completion must not override a user shortcut.
@@ -54,6 +57,8 @@ void app_registry_keep_awake(void);
 bool app_registry_wake_for_notice(void);
 // Caller holds LVGL lock. Never wait for the lifecycle lock or seize audio.
 bool app_registry_sound_notice(void);
+// Immediately blank the panel without changing the foreground application.
+void app_registry_screen_off_now(void);
 
 #ifdef __cplusplus
 }

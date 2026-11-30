@@ -1,6 +1,7 @@
 #include "device_control.h"
 #include "apps/netease/netease_voice_search.h"
 #include "apps/radio/radio_catalog.h"
+#include "launcher/sleep_timer.h"
 #include <apps/xiaozhi/xiaozhi_ui.h>
 #include <cJSON.h>
 #include <cstring>
@@ -13,6 +14,7 @@ const char *const schemas[] = {
 R"({"name":"self.device.get_status","description":"Read this device's saved speaker volume, screen brightness and current app. Volume and brightness are percentages. Use the actual tool result; do not guess device state.","inputSchema":{"type":"object","properties":{}}})",
 R"({"name":"self.audio.set_volume","description":"Change AND persist this device's master speaker volume. Use exactly one of percent (absolute 0..100) or delta (signed percentage points -100..100). For louder/quieter without an amount use delta +10/-10. Zero mutes speech and media; timer and reminder alarms still ring at their fixed alert level. Only claim saved on saved=true; report the returned volume_percent. No external player or server setting is needed.","inputSchema":{"type":"object","properties":{"percent":{"type":"integer","minimum":0,"maximum":100},"delta":{"type":"integer","minimum":-100,"maximum":100}}}})",
 R"({"name":"self.screen.set_brightness","description":"Change AND persist this device's screen brightness. Use exactly one of percent (absolute 10..100) or delta (signed percentage points -100..100). For brighter/dimmer without an amount use delta +10/-10. Values clamp to 10..100 to keep the display readable. Only claim saved on saved=true; report brightness_percent. Survives reboot and screen sleep/wake.","inputSchema":{"type":"object","properties":{"percent":{"type":"integer","minimum":10,"maximum":100},"delta":{"type":"integer","minimum":-100,"maximum":100}}}})",
+R"({"name":"self.power.sleep_timer","description":"Set, cancel or inspect this device's session-only sleep timer. operation=set needs integer minutes 1..180 and action=screen_off (stop playback, keep reminders), power_off (stop playback and enter deep sleep; future reminders will NOT ring) or restart (stop playback and reboot). Use for explicit requests such as 30分钟后关机 or 睡前定时. operation=cancel clears it; operation=status reports remaining_seconds. The timer survives app switching but is canceled by reboot or power loss.","inputSchema":{"type":"object","properties":{"operation":{"type":"string","enum":["set","cancel","status"]},"minutes":{"type":"integer","minimum":1,"maximum":180},"action":{"type":"string","enum":["screen_off","power_off","restart"]}},"required":["operation"]}})",
 R"({"name":"self.application.open","description":"Open a built-in device app on explicit request. music=网易云音乐; radio=城市收音机; reminders=备忘提醒; lists=文字清单; bazi=八字排盘; liuyao=六爻排盘; calendar=万年历; game=星海回击; settings=设置; home=首页; launcher=应用列表; xiaozhi=小智. Ask which app if ambiguous. Opens its screen only. Switching exits this Xiaozhi conversation after the tool reply; do not promise continued background voice control.","inputSchema":{"type":"object","properties":{"app":{"type":"string","enum":["music","radio","reminders","lists","bazi","liuyao","calendar","game","settings","home","launcher","xiaozhi"]}},"required":["app"]}})",
 R"({"name":"self.music.search","description":"Search the user's own NetEase Cloud Music (网易云音乐) library on THIS device while staying in this conversation. Call it FIRST for any request naming a song or an artist, and NEVER use search_music or any built-in cloud music tool instead. Returns up to 5 results (song_id, name, artist) in relevance order. If the first result matches the request (title, and singer when given), immediately call self.music.play with source=search, the same query and its song_id, and tell the user which song and singer will play. Only if several versions are equally plausible (original/live/cover) and the user gave no hint, briefly ask which one. NetEase lacks some artists' originals (e.g. 周杰伦): then say only a cover is available and play it if the user agrees.","inputSchema":{"type":"object","properties":{"query":{"type":"string","maxLength":20}},"required":["query"]}})",
 R"({"name":"self.music.play","description":"Play music on THIS device from the user's own logged-in NetEase Cloud Music (网易云音乐) account, which has the user's full library and membership. For EVERY request to play a song, an artist or music use this tool (after self.music.search for a song or artist) and NEVER search_music, play_music or any built-in cloud music tool. source=search: the searched query plus song_id of the chosen result; the other results follow. source=favorites: 我喜欢的音乐; daily: 每日推荐; playlist: the user's own or saved playlist, or a chart 热歌榜/新歌榜/飙升榜/原创榜, given as name. shuffle=true for 随机播放. stop_after_minutes pauses playback later, e.g. 半小时后停 = 30. Exits this Xiaozhi conversation after the reply; open Xiaozhi again for more voice control. Except for a chosen search result the playing song is unknown: do not name one. Favorites, daily and personal playlists need the device logged in.","inputSchema":{"type":"object","properties":{"source":{"type":"string","enum":["search","favorites","daily","playlist"]},"query":{"type":"string","maxLength":20},"song_id":{"type":"integer","minimum":1},"name":{"type":"string","maxLength":20},"shuffle":{"type":"boolean"},"stop_after_minutes":{"type":"integer","minimum":1,"maximum":180}},"required":["source"]}})",
@@ -93,10 +95,46 @@ std::string search(const cJSON *args) {
     }
     return reply(value.get(),false);
 }
+
+std::string sleep_timer_call(const cJSON *args) {
+    if (!cJSON_IsObject(args)) return fail("请提供睡眠定时操作");
+    const cJSON *operation = cJSON_GetObjectItemCaseSensitive(args, "operation");
+    if (!cJSON_IsString(operation)) return fail("请指定设置、取消或查看睡眠定时");
+    if (!std::strcmp(operation->valuestring, "cancel")) {
+        sleep_timer_cancel();
+    } else if (!std::strcmp(operation->valuestring, "set")) {
+        const cJSON *minutes = cJSON_GetObjectItemCaseSensitive(args, "minutes");
+        const cJSON *action = cJSON_GetObjectItemCaseSensitive(args, "action");
+        if (!integer(minutes, 1, 180)) return fail("睡眠定时请用1到180分钟的整数");
+        sleep_timer_action_t mode = SLEEP_TIMER_POWER_OFF;
+        if (cJSON_IsString(action)) {
+            if (!std::strcmp(action->valuestring, "screen_off")) mode = SLEEP_TIMER_SCREEN_OFF;
+            else if (!std::strcmp(action->valuestring, "restart")) mode = SLEEP_TIMER_RESTART;
+            else if (std::strcmp(action->valuestring, "power_off")) return fail("不支持这个到点动作");
+        } else if (action) return fail("请选择熄屏、关机或重启");
+        if (!sleep_timer_set(static_cast<uint16_t>(minutes->valueint), mode))
+            return fail("睡眠定时设置失败");
+    } else if (std::strcmp(operation->valuestring, "status")) {
+        return fail("睡眠定时只支持设置、取消或查看");
+    }
+    Json value(cJSON_CreateObject(), cJSON_Delete);
+    cJSON_AddBoolToObject(value.get(), "active", sleep_timer_active());
+    cJSON_AddNumberToObject(value.get(), "remaining_seconds",
+                            static_cast<double>(sleep_timer_remaining_seconds()));
+    cJSON_AddNumberToObject(value.get(), "minutes",
+                            static_cast<double>(sleep_timer_minutes()));
+    cJSON_AddStringToObject(value.get(), "action",
+                            sleep_timer_action() == SLEEP_TIMER_SCREEN_OFF ? "screen_off" :
+                            sleep_timer_action() == SLEEP_TIMER_RESTART ? "restart" : "power_off");
+    cJSON_AddBoolToObject(value.get(), "reminders_preserved",
+                          sleep_timer_action() == SLEEP_TIMER_SCREEN_OFF);
+    return reply(value.get(), false);
+}
 }
 size_t tool_count(){return sizeof(schemas)/sizeof(schemas[0]);}
 const char *tool_schema(size_t index){return index<tool_count()?schemas[index]:nullptr;}
 std::string call(const char *name,const cJSON *args,uint64_t token) {
+    if (!std::strcmp(name,"self.power.sleep_timer")) return sleep_timer_call(args);
     Request request;
     if (!std::strcmp(name,"self.device.get_status")) request.action=Action::Status;
     else if (!std::strcmp(name,"self.audio.set_volume")) request.action=Action::Volume;

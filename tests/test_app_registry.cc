@@ -77,6 +77,14 @@ int main(){
  mock_display_lock=true;app_registry_process_pending_switch();assert(starts==3);
  mock_chime=true;app_registry_switch_to(APP_ID_BAZI);assert(starts==3);
  mock_chime=false;app_registry_process_pending_switch();assert(starts==4);
+ // Small system workers can schedule a lifecycle switch without running it on
+ // their own stack; the input task owns the deep stop/start call.
+ const int request_starts=starts;
+ assert(app_registry_request_switch(APP_ID_LAUNCHER));
+ assert(app_registry_switch_pending()&&starts==request_starts);
+ app_registry_process_pending_switch();
+ assert(app_registry_get_active()==APP_ID_LAUNCHER&&starts==request_starts+1);
+ assert(app_registry_request_switch(static_cast<passport_app_id_t>(APP_ID_COUNT))==false);
  // Sleep/wake preserves PM lock balance and consumes the waking gesture.
  app_registry_set_screen_timeout(1);mock_now+=2000000;app_registry_tick();assert(!app_registry_screen_is_on());
  app_registry_dispatch_key(BSP_BTN_OK,BTN_EVT_PRESS,0);assert(app_registry_screen_is_on());

@@ -358,6 +358,20 @@ bool app_registry_switch_pending(void) {
     return s_pending_target.load() != APP_ID_COUNT || s_building_target.load();
 }
 
+bool app_registry_request_switch(passport_app_id_t id) {
+    SwitchGuard guard;
+    if (!guard.try_take(0)) return false;
+    if (id != APP_ID_LAUNCHER && app_registry_get_by_id(id) == nullptr) {
+        ESP_LOGE(TAG, "request_switch(%d): no app registered for this id", (int)id);
+        return false;
+    }
+    if (s_active_id == id && s_pending_target == APP_ID_COUNT) return true;
+    if (id != APP_ID_XIAOZHI) s_start_xiaozhi_conversation = false;
+    s_pending_target.store(id, std::memory_order_release);
+    ESP_LOGI(TAG, "Requested switch: %d -> %d", (int)s_active_id.load(), (int)id);
+    return true;
+}
+
 void app_registry_switch_to(passport_app_id_t id) {
     // 串行化:见 s_switch_mutex 注释。取不到锁直接放弃本次切换并留日志,
     // 不做无上界等待。
@@ -650,6 +664,20 @@ void app_registry_keep_awake(void) {
     // 只续期不唤醒:屏幕已熄灭时刷新计时也无副作用(仍是熄灭态),
     // 下一次真正的按键依旧走"第一按仅唤醒"护栏。
     s_last_activity_us.store(esp_timer_get_time(), std::memory_order_release);
+}
+
+void app_registry_screen_off_now(void) {
+    if (!bsp_lvgl_lock(300)) return;
+    if (s_screen_on.load(std::memory_order_acquire)) {
+        bsp_display_backlight(0);
+        bsp_display_power(false);
+        lv_timer_t *refr = lv_display_get_refr_timer(lv_display_get_default());
+        if (refr) lv_timer_pause(refr);
+        s_screen_on.store(false, std::memory_order_release);
+        if (s_display_awake_lock) esp_pm_lock_release(s_display_awake_lock);
+        ESP_LOGI(TAG, "Screen blanked by system request");
+    }
+    bsp_lvgl_unlock();
 }
 
 bool app_registry_sound_notice(void) {
