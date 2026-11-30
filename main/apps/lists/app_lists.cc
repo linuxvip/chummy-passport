@@ -6,6 +6,7 @@
 #include "bsp_battery.h"
 #include "app_fonts.h"
 #include "ui_pixel.h"
+#include "esp_log.h"
 
 #include <cstdio>
 #include <memory>
@@ -13,6 +14,8 @@
 
 namespace lists {
 namespace {
+
+constexpr char kTag[] = "lists";
 
 struct View {
     Checklist checklist{};
@@ -104,6 +107,13 @@ void refresh() {
             message ? message :
             "对小智说：\n\n添加事项“检查夜间主题”\n\n也可以一次说三条");
         set_footer("确定打开小智", "长按确定返回");
+        return;
+    }
+    if (message) {
+        lv_obj_remove_flag(content, LV_OBJ_FLAG_HIDDEN);
+        ui_pixel_label_set_text(heading, "操作未完成");
+        ui_pixel_label_set_text(content, message);
+        set_footer("确定重试 · 上下选择", "长按确定返回");
         return;
     }
 
@@ -261,6 +271,13 @@ void key(uint8_t button, app_btn_event_t event, uint16_t) {
     const char *error = nullptr;
     const bool changed =
         modify(expected, action, item_id, nullptr, done, nullptr, 0, &error);
+    if (!changed) {
+        ESP_LOGE(kTag, "Modify failed: action=%u item=%lu expected=%lu error=%s",
+                 static_cast<unsigned>(action),
+                 static_cast<unsigned long>(item_id),
+                 static_cast<unsigned long>(expected),
+                 error ? error : "unknown");
+    }
     if (bsp_lvgl_lock(500)) {
         if (view) {
             if (changed) {

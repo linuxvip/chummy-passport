@@ -82,6 +82,13 @@ int main() {
     assert(!strcmp(checklist.items[2].text, "雨伞"));
     assert(!disk.count("list0") && !disk.count("list1") && !disk.count("list2"));
     assert(disk.count("items") && disk.count("schema"));
+    assert(disk["items"].size() ==
+           offsetof(Checklist, items) + 3 * sizeof(Item));
+
+    // Current releases before sparse persistence stored the full fixed-size
+    // structure. Keep those checklists readable after an application update.
+    disk["items"].resize(sizeof(Checklist));
+    assert(snapshot(&checklist, &error) && checklist.count == 3);
 
     const auto before = disk;
     fail_write = true;

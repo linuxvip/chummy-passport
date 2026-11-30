@@ -4,9 +4,11 @@
 #include "nvs.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
+#include "esp_log.h"
 
 #include <algorithm>
 #include <atomic>
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 #include <memory>
@@ -14,6 +16,10 @@
 
 namespace lists {
 namespace {
+
+#ifdef ESP_LOGE
+constexpr char kTag[] = "list_service";
+#endif
 
 constexpr uint32_t kMagic = 0x3254534c;  // LST2
 constexpr uint32_t kLegacyMagic = 0x3154534c;  // LST1
@@ -83,6 +89,10 @@ void set_empty(Checklist *checklist) {
     checklist->next_item = 1;
 }
 
+size_t packed_size(const Checklist &checklist) {
+    return offsetof(Checklist, items) + checklist.count * sizeof(Item);
+}
+
 bool valid(const Checklist &checklist) {
     if (checklist.magic != kMagic || !checklist.revision || !checklist.next_item ||
         checklist.count > kItems) {
@@ -133,7 +143,10 @@ bool load(Storage &storage, Checklist *out, const char **error) {
         set_empty(out);
         return true;
     }
-    if (result != ESP_OK || length != sizeof(*out) || !valid(*out)) {
+    if (result != ESP_OK || length < offsetof(Checklist, items) ||
+        out->count > kItems ||
+        (length != packed_size(*out) && length != sizeof(*out)) ||
+        !valid(*out)) {
         set_empty(out);
         return fail(error, "事项清单存储读取失败，原数据未被覆盖");
     }
@@ -146,11 +159,19 @@ bool save(Storage &storage, Checklist *checklist, const char **error) {
     }
     ++checklist->revision;
     esp_err_t result =
-        nvs_set_blob(storage.handle, kItemsKey, checklist, sizeof(*checklist));
+        nvs_set_blob(storage.handle, kItemsKey, checklist, packed_size(*checklist));
     if (result == ESP_OK) result = nvs_commit(storage.handle);
     if (result != ESP_OK) {
         --checklist->revision;
-        return fail(error, "事项清单保存失败，请稍后重试");
+#ifdef ESP_LOGE
+        ESP_LOGE(kTag, "Save failed: %s revision=%lu count=%u",
+                 esp_err_to_name(result),
+                 static_cast<unsigned long>(checklist->revision),
+                 static_cast<unsigned>(checklist->count));
+#endif
+        return fail(error, result == ESP_ERR_NVS_NOT_ENOUGH_SPACE
+                               ? "事项清单存储空间不足，请删除不需要的事项后重试"
+                               : "事项清单保存失败，请稍后重试");
     }
     ++rev;
     return true;
@@ -239,7 +260,8 @@ bool migrate_legacy(Storage &storage, const char **error) {
     }
 
     esp_err_t result =
-        nvs_set_blob(storage.handle, kItemsKey, migrated.get(), sizeof(*migrated));
+        nvs_set_blob(storage.handle, kItemsKey, migrated.get(),
+                     packed_size(*migrated));
     if (result == ESP_OK) result = nvs_set_u32(storage.handle, kSchemaKey, kSchemaVersion);
     if (result == ESP_OK) result = nvs_commit(storage.handle);
     if (result != ESP_OK) {
