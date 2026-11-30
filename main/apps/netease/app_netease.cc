@@ -74,6 +74,8 @@ Cmd s_retry = Cmd::Boot;
 char s_device_id[33] = "";
 bool s_player_ready = false;
 bool s_owner = false;  // this session acquired the workspace
+bool s_volume_hold_active = false;
+uint8_t s_volume_hold_value = 80;
 voice_intent::Request *s_intent = nullptr;  // heap; taken at start, run once after boot
 // Voice "stop after N minutes": the timer only raises flags; the music task
 // pauses at its next check, exactly like a manual pause.
@@ -946,6 +948,7 @@ void app_start() {
     s_shutdown.store(false);
     s_interrupt.store(false);
     s_browse_cancel.store(false);
+    s_volume_hold_active = false;
     s_owner = audio_workspace::acquire(audio_workspace::Owner::Music);
     if (!s_owner) {
         ESP_LOGE(kTag, "Audio workspace busy");
@@ -991,6 +994,10 @@ void app_start() {
 }
 
 bool app_prepare_stop() {
+    if (s_volume_hold_active) {
+        settings_set_volume(s_volume_hold_value);
+        s_volume_hold_active = false;
+    }
     s_active.store(false);
     s_shutdown.store(true, std::memory_order_release);
     s_interrupt.store(true, std::memory_order_release);
@@ -1044,6 +1051,37 @@ void move(uint16_t &value, uint16_t count, int delta) {
     value = static_cast<uint16_t>((value + count + delta) % count);
 }
 
+bool volume_key(Model &m, uint8_t btn, app_btn_event_t event) {
+    if (btn != BSP_BTN_UP && btn != BSP_BTN_DOWN) return false;
+    const bool playback_active = m.now_index >= 0 && (m.session || m.paused);
+    if (event == BTN_EVT_LONG) {
+        if (!volume_gesture_allowed(m.page_id, playback_active)) return false;
+        s_volume_hold_active = true;
+        s_volume_hold_value = bsp_audio_get_master_volume();
+    }
+    if ((event == BTN_EVT_LONG || event == BTN_EVT_LONG_REPEAT) &&
+        s_volume_hold_active) {
+        s_volume_hold_value = stepped_volume(
+            s_volume_hold_value, btn == BSP_BTN_UP ? 10 : -10);
+        // Audible immediately; persist only once when the key is released.
+        bsp_audio_set_master_volume(s_volume_hold_value);
+        m.volume_notice = true;
+        m.volume_until_ms =
+            static_cast<uint32_t>(esp_timer_get_time() / 1000) + 3000;
+        return true;
+    }
+    if ((event == BTN_EVT_LONG_UP || event == BTN_EVT_RELEASE) &&
+        s_volume_hold_active) {
+        settings_set_volume(s_volume_hold_value);
+        s_volume_hold_active = false;
+        m.volume_notice = true;
+        m.volume_until_ms =
+            static_cast<uint32_t>(esp_timer_get_time() / 1000) + 3000;
+        return true;
+    }
+    return false;
+}
+
 bool app_on_back() {
     if (!s_active.load()) return false;  // failed startup must remain escapable
     if (!model_lock(200)) return true;  // busy model must never cause an accidental exit
@@ -1072,9 +1110,21 @@ bool app_on_back() {
 }
 
 void app_on_key(uint8_t btn, app_btn_event_t event, uint16_t) {
-    if (!s_active.load() || (event != BTN_EVT_CLICK && event != BTN_EVT_LONG)) return;
+    if (!s_active.load() ||
+        (event != BTN_EVT_CLICK && event != BTN_EVT_LONG &&
+         event != BTN_EVT_LONG_REPEAT && event != BTN_EVT_LONG_UP &&
+         event != BTN_EVT_RELEASE)) return;
     if (!model_lock(200)) return;
     Model &m = model();
+    if (volume_key(m, btn, event)) {
+        ++m.revision;
+        model_unlock();
+        return;
+    }
+    if (event != BTN_EVT_CLICK && event != BTN_EVT_LONG) {
+        model_unlock();
+        return;
+    }
     const bool click = event == BTN_EVT_CLICK;
     const int delta = btn == BSP_BTN_UP ? -1 : 1;
     switch (m.page_id) {
@@ -1138,9 +1188,6 @@ void app_on_key(uint8_t btn, app_btn_event_t event, uint16_t) {
         case PlayerAction::Toggle: post(Cmd::Toggle, 0, m.session); break;
         case PlayerAction::VolumeUp:
         case PlayerAction::VolumeDown:
-            settings_set_volume(stepped_volume(bsp_audio_get_master_volume(), btn == BSP_BTN_UP ? 10 : -10));
-            m.volume_notice = true;
-            m.volume_until_ms = static_cast<uint32_t>(esp_timer_get_time() / 1000) + 3000;
             break;
         case PlayerAction::None: break;
         }

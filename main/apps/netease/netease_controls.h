@@ -13,7 +13,7 @@ constexpr PlayerAction player_action(uint8_t button, app_btn_event_t event) {
         if (button == BSP_BTN_UP) return PlayerAction::Previous;
         if (button == BSP_BTN_DOWN) return PlayerAction::Next;
         if (button == BSP_BTN_OK) return PlayerAction::Toggle;
-    } else if (event == BTN_EVT_LONG) {
+    } else if (event == BTN_EVT_LONG || event == BTN_EVT_LONG_REPEAT) {
         if (button == BSP_BTN_UP) return PlayerAction::VolumeUp;
         if (button == BSP_BTN_DOWN) return PlayerAction::VolumeDown;
     }
@@ -23,6 +23,10 @@ constexpr PlayerAction player_action(uint8_t button, app_btn_event_t event) {
 constexpr uint8_t stepped_volume(uint8_t volume, int step) {
     const int value = int(volume) + step;
     return static_cast<uint8_t>(value < 0 ? 0 : value > 100 ? 100 : value);
+}
+
+constexpr bool volume_gesture_allowed(Page page, bool playback_active) {
+    return page == Page::Player || (page == Page::Tracks && playback_active);
 }
 
 constexpr Page back_page(Page page, bool have_tracks) {

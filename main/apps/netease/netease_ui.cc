@@ -58,6 +58,7 @@ struct Snapshot {
     char rows[kVisibleRows][128]{};
     uint8_t row_count = 0, selected = 0;
     int8_t playing = -1;
+    bool playback_active = false;
     Song song{};
     char lyrics[3][Lyrics::kLineBytes + 1]{};
     char note[40]{};
@@ -148,6 +149,7 @@ void render_rows(const Snapshot &v) {
 
 void snapshot(Model &m, Snapshot &v, uint32_t now) {
     v.page = m.page_id;
+    v.playback_active = m.now_index >= 0 && (m.session || m.paused);
     if (m.page_id == Page::Player) {
         v.song = m.now;
         v.elapsed = player_elapsed_ms();
@@ -327,6 +329,8 @@ void render() {
         shown_text(s_sub, v.subtitle, 7);
         render_rows(v);
         if (v.page == Page::Lists) footer("上下选择 · 确定打开", "长按确定退出音乐");
+        else if (v.playback_active)
+            footer("确定播放 · 长按上下调音量", "长按确定返回音乐首页");
         else footer("确定播放 · 长按下键翻页", "长按确定返回音乐首页");
         break;
     case Page::Player: render_player(v); break;

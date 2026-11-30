@@ -121,6 +121,7 @@ python3 tests/test_verify_firmware.py
 "$test_dir/battery"
 python3 tests/test_netease_parse.py
 python3 tests/test_media_startup.py
+python3 tests/test_netease_volume_flow.py
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined \
     -Itests/registry_mocks -Imain tests/test_netease_controls.cc -o "$test_dir/netease-controls"
 "$test_dir/netease-controls"

@@ -129,6 +129,7 @@ static void button_task(void *arg) {
     int stable = -1;
     uint8_t samples = 0;
     TickType_t pressed_at = 0;
+    TickType_t next_repeat = 0;
     bool long_sent = false;
     uint8_t power_stage = 0;
     uint16_t last_mv = 0;
@@ -227,6 +228,22 @@ static void button_task(void *arg) {
             };
             gesture_post(msg_long);
             long_sent = true;
+            if (stable == BSP_BTN_UP || stable == BSP_BTN_DOWN)
+                next_repeat = xTaskGetTickCount() + pdMS_TO_TICKS(160);
+        }
+
+        // Up/Down are used by games and volume controls as hold-to-repeat.
+        // OK keeps its single long event; its release owns Back/power policy.
+        if (stable >= 0 && long_sent &&
+            (stable == BSP_BTN_UP || stable == BSP_BTN_DOWN) &&
+            (int32_t)(xTaskGetTickCount() - next_repeat) >= 0) {
+            KeyMessage msg_repeat = {
+                .button = static_cast<uint8_t>(stable),
+                .event = BTN_EVT_LONG_REPEAT,
+                .mv = last_mv
+            };
+            gesture_post(msg_repeat);
+            next_repeat = xTaskGetTickCount() + pdMS_TO_TICKS(160);
         }
 
         const passport_app_id_t active = app_registry_get_active();

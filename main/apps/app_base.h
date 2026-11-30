@@ -32,6 +32,7 @@ typedef enum {
     BTN_EVT_PRESS,
     BTN_EVT_RELEASE,
     BTN_EVT_LONG,
+    BTN_EVT_LONG_REPEAT,
     BTN_EVT_LONG_UP,
     BTN_EVT_DOUBLE, // resolved by ADC task; reserved for global OK shortcut
 } app_btn_event_t;
