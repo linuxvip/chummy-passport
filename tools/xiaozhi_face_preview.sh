@@ -25,5 +25,5 @@ if [ ! -f "$lib/liblvgl.a" ]; then
 fi
 c++ -std=c++17 -Wall -Wextra -Werror "${flags[@]}" -Imain \
     tools/xiaozhi_face_preview.cc main/apps/xiaozhi/xiaozhi_face.cc \
-    main/apps/xiaozhi/xiaoming_assets.cc "$lib/liblvgl.a" -lm -o "$lib/face-preview"
-"$lib/face-preview" "$out" "${2:-}"
+    main/apps/xiaozhi/livliv_assets.cc "$lib/liblvgl.a" -lm -o "$lib/face-preview"
+"$lib/face-preview" "$out"

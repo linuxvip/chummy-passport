@@ -1,8 +1,9 @@
 // Xiaozhi: shared terminal conversation view and bounded UTF-8 replies.
 #include "apps/xiaozhi/xiaozhi_ui.h"
 #include "apps/xiaozhi/xiaozhi_face.h"
-#include "apps/xiaozhi/xiaozhi_audio.h"
+#include "apps/xiaozhi/xiaozhi_avatar.h"
 #include "bsp_display.h"
+#include "launcher/settings.h"
 #include "bsp_battery.h"
 #include "launcher/app_registry.h"
 #include "ui_pixel.h"
@@ -39,7 +40,6 @@ State s_face_state = State::Idle;
 uint32_t s_badge_color = 0;
 face::Animator s_face_animator;
 face::Pose s_face_pose{};
-face::Waveform s_waveform;
 lv_timer_t *s_face_timer = nullptr;
 lv_timer_t *s_volume_timer = nullptr;
 lv_timer_t *s_status_timer = nullptr;
@@ -130,10 +130,6 @@ void face_tick(lv_timer_t *timer) {
     lv_timer_set_period(timer, visible ? face::kFramePeriodMs : 1000);
     if (!s_screen || !visible) return;
     face::Pose pose = s_face_animator.step(face_activity(s_face_state));
-    const bool audio_active = s_face_state == State::Listening || s_face_state == State::Speaking;
-    if (audio_active) s_waveform.step(AudioService::VisualLevel());
-    else s_waveform.clear();
-    for (int i = 0; i < face::kWaveBars; ++i) pose.bars[i] = s_waveform.bars[i];
     if (pose == s_face_pose) return;
     s_face_pose = pose;
     if (s_companion && !lv_obj_has_flag(s_companion, LV_OBJ_FLAG_HIDDEN)) lv_obj_invalidate(s_companion);
@@ -239,7 +235,9 @@ void ui_init() {
 
     auto *header = ui_pixel_top_bar(s_screen);
     ui_pixel_wifi_bars_create(header, UI_STATUS_WIFI_X, 18, s_wifi_bars);
-    auto *title = ui_pixel_label(header, "小智 · 小明", &buddy_font_16, UI_TEXT);
+    const std::string title_text =
+        std::string("小智 · ") + xiaozhi_avatar_name(settings_get_xiaozhi_avatar());
+    auto *title = ui_pixel_label(header, title_text.c_str(), &buddy_font_16, UI_TEXT);
     lv_obj_align(title, LV_ALIGN_LEFT_MID, 42, 0);
     s_battery = ui_pixel_battery_create(header, UI_STATUS_BATTERY_X, 6, UI_TEXT, &lv_font_montserrat_14);
     refresh_status_bar();
@@ -327,7 +325,6 @@ void ui_init() {
         if (s_screen && app_registry_screen_is_on()) refresh_status_bar();
     }, 5000, nullptr);
     s_face_animator = face::Animator{};
-    s_waveform.clear();
     s_face_pose = s_face_animator.step(face_activity(s_face_state));
     s_face_timer = lv_timer_create(face_tick, face::kFramePeriodMs, nullptr);
 
@@ -379,7 +376,6 @@ void ui_hide() {
 
 void ui_set_state(State state) {
     if (!begin_update(200)) return;
-    if (s_face_state != state) s_waveform.clear();
     s_face_state = state;
     conversation_layout();
     scroll_to_bottom_locked();
@@ -459,7 +455,8 @@ void ui_set_ai_text(const std::string &text) {
     const std::string folded = passport::fold_display_text(text);
     const auto tail = passport::utf8_tail(folded, kMaxTextBytes);
     s_ai_reply_buffer.assign(tail.data(), tail.size());
-    std::string display = "小明: " + s_ai_reply_buffer;
+    std::string display = std::string(xiaozhi_avatar_name(settings_get_xiaozhi_avatar())) +
+                          ": " + s_ai_reply_buffer;
     lv_label_set_text(s_ai_text_label, display.c_str());
     conversation_layout();
     scroll_to_bottom_locked();
@@ -471,7 +468,8 @@ void ui_append_ai_text(const std::string &text) {
     lv_obj_remove_flag(s_ai_text_label, LV_OBJ_FLAG_HIDDEN);
 
     passport::append_utf8_tail(s_ai_reply_buffer, passport::fold_display_text(text), kMaxTextBytes);
-    std::string display = "小明: " + s_ai_reply_buffer;
+    std::string display = std::string(xiaozhi_avatar_name(settings_get_xiaozhi_avatar())) +
+                          ": " + s_ai_reply_buffer;
     lv_label_set_text(s_ai_text_label, display.c_str());
     conversation_layout();
     scroll_to_bottom_locked();

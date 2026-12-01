@@ -8,7 +8,6 @@
 #include <stdint.h>
 
 #include "lvgl.h"
-#include "apps/xiaozhi/xiaozhi_level.h"
 
 namespace xiaozhi::face {
 
@@ -50,9 +49,7 @@ struct Pose {
     uint8_t open;    // eye openness 0..100
     uint8_t mouth;   // talking mouth height, 0 = closed
     uint8_t phase;   // decorative loop 0..15
-    uint8_t bars[kWaveBars]{}; // recent real audio amplitudes, oldest first
     bool operator==(const Pose &o) const {
-        for (int i = 0; i < kWaveBars; ++i) if (bars[i] != o.bars[i]) return false;
         return activity == o.activity && mood == o.mood && bob == o.bob && gaze_x == o.gaze_x &&
                gaze_y == o.gaze_y && open == o.open && mouth == o.mouth && phase == o.phase;
     }

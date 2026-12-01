@@ -37,7 +37,7 @@ assert "nvs_" not in service
 assert "sleep_timer_ui_open" in settings
 assert "sleep_timer_ui_back" in settings
 assert "sleep_timer_ui_close" in settings
-assert "constexpr size_t kRowCount = 13;" in settings
+assert "constexpr size_t kRowCount = 14;" in settings
 assert '"睡眠定时"' in settings
 assert "app_registry_screen_off_now" in registry
 assert 'self.power.sleep_timer' in mcp

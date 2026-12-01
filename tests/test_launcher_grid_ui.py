@@ -66,7 +66,7 @@ assert "s_launcher_style = LAUNCHER_STYLE_FLOW;" in settings
 assert "s_launcher_style = static_cast<launcher_style_t>" in settings
 assert "launcher_style < LAUNCHER_STYLE_COUNT" in settings
 assert "launcher_style_name(s_launcher_style)" in settings
-assert "case 11:" in settings
+assert "case 6:" in settings
 assert '"应用页样式"' in settings
 
 assert "settings_get_launcher_style()" in launcher

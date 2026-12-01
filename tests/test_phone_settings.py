@@ -15,6 +15,7 @@ for field in (
     "theme",
     "home_layout",
     "launcher_style",
+    "xiaozhi_avatar",
     "late_zi",
     "key_sound",
 ):
@@ -34,6 +35,7 @@ for element_id in (
     "settingTheme",
     "settingHomeLayout",
     "settingLauncherStyle",
+    "settingXiaozhiAvatar",
     "settingKeySound",
     "settingLateZi",
     "saveSettings",

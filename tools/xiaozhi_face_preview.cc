@@ -3,12 +3,22 @@
 // Build and run with tools/xiaozhi_face_preview.sh (WSL / Linux).
 #include "lvgl.h"
 #include "apps/xiaozhi/xiaozhi_face.h"
+#include "apps/xiaozhi/xiaozhi_avatar.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <vector>
 
 using namespace xiaozhi::face;
+
+xiaozhi_avatar_t xiaozhi_avatar_get() {
+    const char *value = std::getenv("XIAOZHI_AVATAR");
+    if (!value) return XIAOZHI_AVATAR_MIRA;
+    if (std::strcmp(value, "nana") == 0) return XIAOZHI_AVATAR_NANA;
+    if (std::strcmp(value, "stella") == 0) return XIAOZHI_AVATAR_STELLA;
+    return XIAOZHI_AVATAR_MIRA;
+}
 
 namespace {
 
@@ -67,9 +77,6 @@ int main(int argc, char **argv) {
         {"angry", mood(Mood::Angry)}, {"surprised", mood(Mood::Surprised)},
         {"love", mood(Mood::Love)}, {"wink", mood(Mood::Wink)}, {"cool", mood(Mood::Cool)},
         {"sleepy", mood(Mood::Sleepy)}, {"confused", mood(Mood::Confused)}, {"shy", [&] { Pose p = mood(Mood::Shy); p.gaze_y = 3; return p; }()},
-        {"voice soft", [&] { Pose p = talk; for (int i = 0; i < kWaveBars; ++i) p.bars[i] = 5 + (i * 7) % 28; return p; }()},
-        {"voice loud", [&] { Pose p = talk; const uint8_t bars[kWaveBars] = {12, 28, 54, 82, 60, 36, 72, 100, 84, 46, 68, 38, 18};
-            std::memcpy(p.bars, bars, sizeof(bars)); return p; }()},
     };
 
     lv_init();
@@ -117,33 +124,6 @@ int main(int argc, char **argv) {
         }
         std::fclose(f);
         std::printf("wrote %s\n", path);
-        // Optional animation proof using the same production geometry and
-        // envelope. Input here is a synthetic voice envelope, not device audio.
-        if (argc > 2 && std::strcmp(argv[2], "wave") == 0) {
-            Waveform waveform;
-            const uint8_t levels[] = {0, 0, 0, 12, 30, 65, 92, 52, 20, 8, 28, 70, 100, 62, 18, 0,
-                                      0, 14, 45, 85, 55, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-            for (unsigned frame = 0; frame < sizeof(levels); ++frame) {
-                waveform.step(levels[frame]);
-                Pose &p = cells[0].pose;
-                p = talk;
-                p.mouth = levels[frame] ? 3 + levels[frame] / 12 : 0;
-                std::memcpy(p.bars, waveform.bars, sizeof(p.bars));
-                lv_obj_invalidate(scr);
-                lv_refr_now(disp);
-                std::snprintf(path, sizeof(path), "%s/wave-%s-%02u.ppm", out_dir, theme.name, frame);
-                FILE *wave = std::fopen(path, "wb");
-                if (!wave) return 1;
-                std::fprintf(wave, "P6 %d %d 255\n", kBigW, kBigH);
-                for (int y = 4; y < 4 + kBigH; ++y) for (int x = 4; x < 4 + kBigW; ++x) {
-                    const uint16_t px = s_fb[y * kW + x];
-                    const uint8_t rgb[3] = {static_cast<uint8_t>((px >> 11) << 3),
-                        static_cast<uint8_t>(((px >> 5) & 63) << 2), static_cast<uint8_t>((px & 31) << 3)};
-                    std::fwrite(rgb, 1, 3, wave);
-                }
-                std::fclose(wave);
-            }
-        }
         lv_obj_delete(scr);
     }
     return 0;

@@ -445,6 +445,7 @@ static esp_err_t handler_settings_get(httpd_req_t *req) {
     cJSON_AddNumberToObject(root, "theme", values.theme);
     cJSON_AddNumberToObject(root, "home_layout", values.home_layout);
     cJSON_AddNumberToObject(root, "launcher_style", values.launcher_style);
+    cJSON_AddNumberToObject(root, "xiaozhi_avatar", values.xiaozhi_avatar);
     cJSON_AddBoolToObject(root, "late_zi", values.late_zi);
     cJSON_AddBoolToObject(root, "key_sound", values.key_sound);
     return reply_object(req, root);
@@ -485,6 +486,7 @@ static esp_err_t handler_settings_post(httpd_req_t *req) {
     uint32_t volume = values.volume, brightness = values.brightness;
     uint32_t timeout = values.screen_timeout, theme = values.theme;
     uint32_t home_layout = values.home_layout, launcher_style = values.launcher_style;
+    uint32_t xiaozhi_avatar = values.xiaozhi_avatar;
     bool late_zi = values.late_zi, key_sound = values.key_sound;
     const bool valid =
         take_int("volume", 100, &volume) &&
@@ -493,6 +495,7 @@ static esp_err_t handler_settings_post(httpd_req_t *req) {
         take_int("theme", UI_THEME_COUNT - 1, &theme) &&
         take_int("home_layout", HOME_LAYOUT_COUNT - 1, &home_layout) &&
         take_int("launcher_style", LAUNCHER_STYLE_COUNT - 1, &launcher_style) &&
+        take_int("xiaozhi_avatar", XIAOZHI_AVATAR_COUNT - 1, &xiaozhi_avatar) &&
         take_bool("late_zi", &late_zi) &&
         take_bool("key_sound", &key_sound);
     cJSON_Delete(root);
@@ -504,6 +507,7 @@ static esp_err_t handler_settings_post(httpd_req_t *req) {
     next.theme = static_cast<uint8_t>(theme);
     next.home_layout = static_cast<uint8_t>(home_layout);
     next.launcher_style = static_cast<uint8_t>(launcher_style);
+    next.xiaozhi_avatar = static_cast<uint8_t>(xiaozhi_avatar);
     next.late_zi = late_zi;
     next.key_sound = key_sound;
     if (!settings_snapshot_valid(&next))

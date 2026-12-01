@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 python3 tests/test_xiaozhi_face_power.py
-python3 tests/test_xiaoming_assets.py
+python3 tests/test_xiaozhi_assets.py
 python3 tests/check_digit_font.py
 python3 tests/check_title_glyphs.py
 python3 tests/check_launcher_apps.py
@@ -15,9 +15,6 @@ if [[ "$(uname -s)" == Darwin ]]; then
 else
     section_gc_flag="-Wl,--gc-sections"
 fi
-"${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined \
-    -Imain tests/test_xiaozhi_level.cc -o "$test_dir/xiaozhi-level"
-"$test_dir/xiaozhi-level"
 "${CXX:-c++}" -std=c++20 -Wall -Wextra -Werror -Wno-unused-variable \
     -fsanitize=address,undefined -g -Itests/registry_mocks -Imain \
     tests/test_app_registry.cc -o "$test_dir/registry"

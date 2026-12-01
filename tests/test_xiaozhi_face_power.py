@@ -9,7 +9,6 @@ c=s.index('bool companion_needed()');d=s.index('\nvoid conversation_layout',c)
 code=r'''
 #include <cassert>
 #include <string>
-#include "apps/xiaozhi/xiaozhi_level.h"
 struct lv_timer_t {int period;};
 struct Obj {bool hidden;int redraws;};
 static Obj screen{},companion{},badge{};
@@ -21,25 +20,20 @@ static constexpr int LV_OBJ_FLAG_HIDDEN=1;
 static bool lv_obj_has_flag(Obj *o,int){return o->hidden;}
 static void lv_obj_invalidate(Obj *o){++o->redraws;}
 namespace face {
-using xiaozhi::face::Waveform;
-using xiaozhi::face::kWaveBars;
 constexpr int kFramePeriodMs=50;
-struct Pose {int frame;uint8_t bars[kWaveBars]{};
+struct Pose {int frame;
  bool operator==(const Pose &p)const{
-  for(int i=0;i<kWaveBars;++i)if(bars[i]!=p.bars[i])return false;
   return frame==p.frame;
  }};
 struct Animator {int calls=0;bool change=true;Pose step(int){++calls;return {change?calls:0};}};
 }
 static face::Animator s_face_animator;
 static face::Pose s_face_pose{};
-static face::Waveform s_waveform;
 enum class State {Idle, Listening, Thinking, Speaking};
 static State s_face_state;
 static std::string s_user_text,s_ai_reply_buffer;
 static bool s_text_expanded=false;
 static int face_activity(State state){return static_cast<int>(state);}
-struct AudioService {static uint8_t VisualLevel(){return 80;}};
 '''+s[a:b]+s[c:d]+r'''
 int main(){
  lv_timer_t timer{};
@@ -53,12 +47,11 @@ int main(){
  s_face_animator.change=false;s_face_pose={0};face_tick(&timer);assert(badge.redraws==3);
  s_screen=nullptr;face_tick(&timer);assert(s_face_animator.calls==4);
  s_screen=&screen;s_face_state=State::Speaking;companion.hidden=false;
- face_tick(&timer);assert(s_face_pose.bars[face::kWaveBars-1]==80);
+ face_tick(&timer);
  const int calls=s_face_animator.calls;
  visible=false;face_tick(&timer);
- assert(s_face_animator.calls==calls&&s_face_pose.bars[face::kWaveBars-2]==0);
+ assert(s_face_animator.calls==calls);
  visible=true;s_face_state=State::Idle;face_tick(&timer);
- for(auto bar:s_face_pose.bars)assert(bar==0);
  assert(companion_needed());
  s_user_text="transcript";assert(!companion_needed());
  for(State state:{State::Listening,State::Thinking,State::Speaking}){

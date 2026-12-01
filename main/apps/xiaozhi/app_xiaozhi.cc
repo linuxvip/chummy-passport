@@ -182,7 +182,7 @@ void on_state_changed(State st) {
     State old = s_cur_state;
     s_cur_state = st;
     // TTS stop can arrive with seconds of buffered speech still playing. Keep
-    // the speaking face/waveform until the existing bounded drain finishes.
+    // the speaking face until the existing bounded drain finishes.
     if (old == State::Speaking && st != State::Speaking) {
         xiaozhi::AudioService::GetInstance().StopPlayback();
     }

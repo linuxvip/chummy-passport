@@ -2,7 +2,8 @@
 // 160x152 host; lightweight LVGL shapes add listening, thinking, sleep and
 // real microphone amplitude effects.
 #include "apps/xiaozhi/xiaozhi_face.h"
-#include "apps/xiaozhi/xiaoming_assets.h"
+#include "apps/xiaozhi/xiaozhi_avatar.h"
+#include "apps/xiaozhi/livliv_assets.h"
 
 #include <cstring>
 
@@ -128,7 +129,7 @@ assets::PortraitFrame portrait_frame(const Pose &p) {
 void draw_portrait(lv_layer_t *layer, const lv_area_t &area, const Pose &p) {
     lv_draw_image_dsc_t d;
     lv_draw_image_dsc_init(&d);
-    d.src = assets::portrait(portrait_frame(p));
+    d.src = assets::portrait(xiaozhi_avatar_get(), portrait_frame(p));
     d.opa = LV_OPA_COVER;
     const int dx = 8 + p.gaze_x / 3;
     const int dy = 4 + p.bob + p.gaze_y / 3;
@@ -314,16 +315,6 @@ void draw_big(lv_layer_t *layer, const lv_area_t &area, const Pose &p, const Pal
     Pen pen{layer, area.x1, area.y1};
     const int b = p.bob;
 
-    // A compact live waveform sits across the jacket, replacing the old robot
-    // visor while preserving the real microphone feedback.
-    pen.rect(53, 119 + b, 54, 9, c.outfit_dark, 5, LV_OPA_80);
-    for (int i = 0; i < kWaveBars; ++i) {
-        const int height = 2 + (p.bars[i] * 5 + 50) / 100;
-        pen.rect(57 + i * 3, 124 - height / 2, 2, height,
-                 p.bars[i] ? c.accessory : c.hair_light, 2,
-                 p.bars[i] ? LV_OPA_COVER : LV_OPA_40);
-    }
-
     if (p.mood == Mood::Love) {
         const int sway = (p.phase & 3) * 2;
         heart(pen, 126 - sway, 35 + b, 2, c.blush, c.glint);
@@ -338,7 +329,7 @@ void draw_mini(lv_layer_t *layer, const lv_area_t &area, const Pose &p, const Pa
     pen.panel(0, 0, kMiniW, kMiniH, c.screen, frame, 7, 2);
     lv_draw_image_dsc_t d;
     lv_draw_image_dsc_init(&d);
-    d.src = assets::mini_portrait();
+    d.src = assets::mini_portrait(xiaozhi_avatar_get());
     d.clip_radius = 5;
     const lv_area_t target{
         area.x1 + 1, area.y1 + 1,

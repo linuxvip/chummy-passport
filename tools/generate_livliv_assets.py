@@ -1,0 +1,225 @@
+#!/usr/bin/env python3
+"""Pack official-LivLiv-player renders into flash-backed LVGL images."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import struct
+import subprocess
+from pathlib import Path
+
+
+FRAME_W = 144
+FRAME_H = 144
+MINI_W = 26
+MINI_H = 20
+
+CHARACTERS = (
+    ("d03", "NANA", "Nana"),
+    ("v03", "MIRA", "Mira"),
+    ("v07", "STELLA", "Stella"),
+)
+STATES = ("calm", "blink", "happy", "speaking", "alert", "confident")
+
+
+def run_ffmpeg(raw: bytes, width: int, height: int, vf: str, out_width: int, out_height: int) -> bytes:
+    result = subprocess.run(
+        [
+            "ffmpeg", "-v", "error",
+            "-f", "rawvideo", "-pix_fmt", "rgba",
+            "-s", f"{width}x{height}", "-i", "-",
+            "-vf", vf, "-frames:v", "1",
+            "-f", "rawvideo", "-pix_fmt", "rgba", "-",
+        ],
+        input=raw,
+        check=True,
+        capture_output=True,
+    ).stdout
+    expected = out_width * out_height * 4
+    if len(result) != expected:
+        raise SystemExit(f"ffmpeg returned {len(result)} bytes, expected {expected}")
+    return result
+
+
+def decode_png(path: Path) -> bytes:
+    return subprocess.run(
+        [
+            "ffmpeg", "-v", "error",
+            "-i", str(path), "-frames:v", "1",
+            "-f", "rawvideo", "-pix_fmt", "rgba", "-",
+        ],
+        check=True,
+        capture_output=True,
+    ).stdout
+
+
+def rgb565a8(raw: bytes, width: int, height: int) -> bytes:
+    colors = bytearray(width * height * 2)
+    alpha = bytearray(width * height)
+    if len(raw) != width * height * 4:
+        raise SystemExit(f"unexpected RGBA size: {len(raw)}")
+    for index, offset in enumerate(range(0, len(raw), 4)):
+        r, g, b, a = raw[offset:offset + 4]
+        value = ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3)
+        struct.pack_into("<H", colors, index * 2, value)
+        alpha[index] = a
+    return bytes(colors + alpha)
+
+
+def c_bytes(name: str, data: bytes) -> str:
+    rows = []
+    for offset in range(0, len(data), 16):
+        chunk = data[offset:offset + 16]
+        rows.append("    " + ", ".join(f"0x{value:02x}" for value in chunk) + ",")
+    return f"alignas(4) static const uint8_t {name}[] = {{\n" + "\n".join(rows) + "\n};\n"
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--frame-dir", type=Path, required=True)
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path("main/apps/xiaozhi/livliv_assets.cc"),
+    )
+    args = parser.parse_args()
+
+    images: dict[str, bytes] = {}
+    minis: dict[str, bytes] = {}
+    source_hashes: list[str] = []
+
+    for folder, enum_name, display_name in CHARACTERS:
+        for state in STATES:
+            source = args.frame_dir / folder / f"{folder}-{state}.png"
+            raw = decode_png(source)
+            if len(raw) != 288 * 288 * 4:
+                raise SystemExit(f"{source}: expected a 288x288 render")
+            scaled = run_ffmpeg(
+                raw, 288, 288, f"scale={FRAME_W}:{FRAME_H}:flags=lanczos",
+                FRAME_W, FRAME_H,
+            )
+            images[f"k{enum_name}{state.title()}"] = rgb565a8(scaled, FRAME_W, FRAME_H)
+            source_hashes.append(f"{source.name} {hashlib.sha256(scaled).hexdigest()}")
+
+        calm = decode_png(args.frame_dir / folder / f"{folder}-calm.png")
+        mini = run_ffmpeg(
+            calm, 288, 288,
+            f"crop=288:222:0:0,scale={MINI_W}:{MINI_H}:flags=lanczos",
+            MINI_W, MINI_H,
+        )
+        minis[f"k{enum_name}Mini"] = rgb565a8(mini, MINI_W, MINI_H)
+
+    payload = "\n".join(
+        c_bytes(name, data) for name, data in (*images.items(), *minis.items())
+    )
+    frame_bytes = FRAME_W * FRAME_H * 3
+    mini_bytes = MINI_W * MINI_H * 3
+    avatar_cases = "\n".join(
+        f"    case XIAOZHI_AVATAR_{enum_name}: return portrait_{enum_lower}(frame);"
+        for _, enum_name, _ in CHARACTERS
+        for enum_lower in [enum_name.lower()]
+    )
+
+    portrait_functions = []
+    for _, enum_name, display_name in CHARACTERS:
+        static_images = "\n".join(
+            f"    static const lv_image_dsc_t k{state.title()}Image = "
+            f"image(k{enum_name}{state.title()}, kW, kH, kFrameBytes);"
+            for state in STATES
+        )
+        cases = "\n".join(
+            f"        case PortraitFrame::{state.title()}: return &k{state.title()}Image;"
+            for state in STATES
+        )
+        portrait_functions.append(
+            f"""const lv_image_dsc_t *portrait_{enum_name.lower()}() {{
+{static_images}
+    switch (frame) {{
+{cases}
+    default: return &kCalmImage;
+    }}
+}}"""
+        )
+
+    mini_cases = "\n".join(
+        f"    case XIAOZHI_AVATAR_{enum_name}: return &k{enum_name.title()}MiniImage;"
+        for _, enum_name, _ in CHARACTERS
+    )
+    hash_comment = "\n".join(f"//   {line}" for line in source_hashes)
+    output = f"""// Generated by tools/generate_livliv_assets.py. Do not edit by hand.
+// Characters: LivLiv (livliv.ai), rendered by @livliv-dev/player 0.6.2.
+// See apps/xiaozhi/LIVLIV_ASSET_NOTICE.md for attribution and licence terms.
+// Scaled-frame SHA256:
+{hash_comment}
+#include "apps/xiaozhi/livliv_assets.h"
+
+#include <cstddef>
+
+namespace xiaozhi::face::assets {{
+namespace {{
+
+constexpr uint16_t kW = {FRAME_W};
+constexpr uint16_t kH = {FRAME_H};
+constexpr uint32_t kFrameBytes = {frame_bytes};
+constexpr uint16_t kMiniW = {MINI_W};
+constexpr uint16_t kMiniH = {MINI_H};
+constexpr uint32_t kMiniBytes = {mini_bytes};
+
+{payload}
+
+lv_image_dsc_t image(const uint8_t *data, uint16_t width, uint16_t height, uint32_t size) {{
+    lv_image_dsc_t result{{}};
+    result.header.magic = LV_IMAGE_HEADER_MAGIC;
+    result.header.cf = LV_COLOR_FORMAT_RGB565A8;
+    result.header.flags = 0;
+    result.header.w = width;
+    result.header.h = height;
+    result.header.stride = width * 2;
+    result.data_size = size;
+    result.data = data;
+    return result;
+}}
+
+""" + "\n\n".join(
+        function.replace("const lv_image_dsc_t *portrait_", "const lv_image_dsc_t *portrait_")
+        .replace("() {", "(PortraitFrame frame) {")
+        for function in portrait_functions
+    ) + f"""
+
+const lv_image_dsc_t *mini_portrait_impl(xiaozhi_avatar_t avatar) {{
+    static const lv_image_dsc_t kNanaMiniImage =
+        image(kNANAMini, kMiniW, kMiniH, kMiniBytes);
+    static const lv_image_dsc_t kMiraMiniImage =
+        image(kMIRAMini, kMiniW, kMiniH, kMiniBytes);
+    static const lv_image_dsc_t kStellaMiniImage =
+        image(kSTELLAMini, kMiniW, kMiniH, kMiniBytes);
+    switch (avatar) {{
+{mini_cases}
+    default: return &kMiraMiniImage;
+    }}
+}}
+
+}}  // namespace
+
+const lv_image_dsc_t *portrait(xiaozhi_avatar_t avatar, PortraitFrame frame) {{
+    switch (avatar) {{
+{avatar_cases}
+    default: return portrait_mira(frame);
+    }}
+}}
+
+const lv_image_dsc_t *mini_portrait(xiaozhi_avatar_t avatar) {{
+    return mini_portrait_impl(avatar);
+}}
+
+}}  // namespace xiaozhi::face::assets
+"""
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(output, encoding="utf-8")
+    total = sum(map(len, images.values())) + sum(map(len, minis.values()))
+    print(f"generated {args.output} ({total} bytes of image data)")
+
+
+if __name__ == "__main__":
+    main()

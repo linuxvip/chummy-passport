@@ -179,6 +179,7 @@ const context = vm.createContext({
         theme: 0,
         home_layout: 0,
         launcher_style: 0,
+        xiaozhi_avatar: 1,
         late_zi: false,
         key_sound: true,
       };
@@ -373,6 +374,7 @@ const posts = () => requests.filter(request => request.options.method === 'POST'
   get('settingTheme').value = '4';
   get('settingHomeLayout').value = '3';
   get('settingLauncherStyle').value = '2';
+  get('settingXiaozhiAvatar').value = '2';
   get('settingKeySound').checked = false;
   get('settingLateZi').checked = true;
   await get('saveSettings').onclick();
@@ -384,6 +386,7 @@ const posts = () => requests.filter(request => request.options.method === 'POST'
     theme: 4,
     home_layout: 3,
     launcher_style: 2,
+    xiaozhi_avatar: 2,
     late_zi: true,
     key_sound: false,
   });
