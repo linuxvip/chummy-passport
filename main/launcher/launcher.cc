@@ -28,7 +28,7 @@ constexpr int kCardH = 295;
 constexpr int kCardStep = 295;
 constexpr int kIconSize = 64;
 constexpr int kGlyphSpan = 54;
-constexpr size_t kMaxTiles = 11;
+constexpr size_t kMaxTiles = 12;
 constexpr size_t kGridColumns = 3;
 constexpr size_t kGridRows = 4;
 constexpr size_t kGridMaxTiles = 12;
@@ -130,6 +130,7 @@ IconPalette icon_palette(passport_app_id_t id) {
         case APP_ID_XIAOZHI: return {0x31D1DF, 0x123B44, 0x14727E, 0xD8EDF0};
         case APP_ID_RADIO: return {0xFFC45A, 0x493514, 0x8D5D13, 0xF2E1BB};
         case APP_ID_NETEASE: return {0xFF7887, 0x48202A, 0xA73C4B, 0xF2D8DC};
+        case APP_ID_BAIDU: return {0x5BA7FF, 0x183654, 0x28689D, 0xDCEBFA};
         case APP_ID_REMINDERS: return {0xF3D86B, 0x463A16, 0x786317, 0xF1E8C4};
         case APP_ID_LISTS: return {0x73DF97, 0x183C27, 0x3D7A55, 0xDCEDDF};
         case APP_ID_BAZI: return {0xF17D66, 0x45211D, 0xA34B3E, 0xF1DDD7};
@@ -219,6 +220,25 @@ constexpr IconGlyph kIconGlyphs[] = {
         ".#...#.....#...#.",
         ".#...#.....#...#.",
         "..###.......###..",
+        ".................",
+        ".................",
+    }},
+    {APP_ID_BAIDU, {  // cloud with play mark
+        ".................",
+        ".................",
+        ".......####......",
+        ".....##....##....",
+        "...##........##..",
+        "..##.....##....#.",
+        ".##.....#..#....#",
+        "##.....#....#....",
+        "#.#...#......#...",
+        "#..#..#......#...",
+        "#...#........#...",
+        ".#..........#....",
+        "..##########.....",
+        ".................",
+        ".................",
         ".................",
         ".................",
     }},

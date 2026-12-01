@@ -43,6 +43,7 @@ extern const passport_app_t g_liuyao_app;
 extern const passport_app_t g_calendar_app;
 extern const passport_app_t g_remote_app;
 extern const passport_app_t g_xinghai_app;
+extern const passport_app_t g_baidu_app;
 
 namespace {
 
@@ -61,6 +62,7 @@ const passport_app_t *s_apps[] = {
     &g_calendar_app,
     &g_xinghai_app,
     &g_remote_app,
+    &g_baidu_app,
     &g_settings_app,   // 设置放最后(应用惯用收尾位置)
 };
 
@@ -101,6 +103,7 @@ WifiPowerSaveLevel power_save_level_for(passport_app_id_t id) {
     switch (id) {
         case APP_ID_RADIO:
         case APP_ID_NETEASE:
+        case APP_ID_BAIDU:
         case APP_ID_XIAOZHI:
             return WifiPowerSaveLevel::BALANCED;
         default:
@@ -130,6 +133,7 @@ HeapNeed heap_need(passport_app_id_t id) {
         case APP_ID_RADIO: return {24 * 1024, 48 * 1024};
         // Same MP3 decoder as Radio; logged-in requests add TLS only while it is closed.
         case APP_ID_NETEASE: return {24 * 1024, 48 * 1024};
+        case APP_ID_BAIDU: return {24 * 1024, 56 * 1024};
         case APP_ID_XIAOZHI: return {16 * 1024, 64 * 1024};
         default: return {0, 0};
     }
@@ -143,7 +147,8 @@ bool s_heap_strained = false;
 bool s_fresh_heap = false;
 
 bool heavy_app(passport_app_id_t id) {
-    return id == APP_ID_RADIO || id == APP_ID_NETEASE || id == APP_ID_XIAOZHI;
+    return id == APP_ID_RADIO || id == APP_ID_NETEASE ||
+           id == APP_ID_BAIDU || id == APP_ID_XIAOZHI;
 }
 
 // 在旧应用 stop() 之后调用:此时测到的才是新应用可用的堆。

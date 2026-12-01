@@ -31,6 +31,8 @@ typedef enum {
     UI_COLOR_WARNING,
     UI_COLOR_SECONDARY,
     UI_COLOR_TERTIARY,
+    UI_COLOR_PHOTO_SCRIM,
+    UI_COLOR_PHOTO_TEXT,
     UI_COLOR_COUNT,
 } ui_color_role_t;
 
@@ -70,6 +72,8 @@ const char *ui_theme_name(ui_theme_t theme);
 #define UI_WARNING     ui_theme_color(UI_COLOR_WARNING)
 #define UI_SECONDARY   ui_theme_color(UI_COLOR_SECONDARY)
 #define UI_TERTIARY    ui_theme_color(UI_COLOR_TERTIARY)
+#define UI_PHOTO_SCRIM ui_theme_color(UI_COLOR_PHOTO_SCRIM)
+#define UI_PHOTO_TEXT  ui_theme_color(UI_COLOR_PHOTO_TEXT)
 
 #define UI_SKY        UI_BG
 #define UI_SKY_DARK   (ui_theme_is_multicolor() ? UI_SECONDARY : UI_ACCENT)

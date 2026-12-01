@@ -420,7 +420,7 @@ void update_clock_labels() {
             lv_obj_invalidate(s_clk_slots[slot]);
         }
     }
-    ui_pixel_label_set_text(s_lbl_date, date_buf);
+    if (s_lbl_date) ui_pixel_label_set_text(s_lbl_date, date_buf);
     if (s_layout == HOME_LAYOUT_ALMANAC) {
         lv_font_glyph_dsc_t first_glyph{};
         const uint32_t first_codepoint = valid ? static_cast<uint8_t>(date_buf[0]) : 0x7b49; // 等
@@ -602,7 +602,9 @@ void update_footer_label() {
         footer_set("Open-Meteo/CAMS 估算", &buddy_font_16, kPhos);
         return;
     }
-    const char *hint = s_layout == HOME_LAYOUT_MINIMAL
+    const char *hint = s_layout == HOME_LAYOUT_CINEMA
+        ? "确定应用　长按下设置"
+        : s_layout == HOME_LAYOUT_MINIMAL
         ? "长按上换句 · 长按下设置"
         : (s_layout == HOME_LAYOUT_WEATHER || s_layout == HOME_LAYOUT_PROFILE)
         ? "上天气 · 下详情 · 确定应用"
@@ -751,7 +753,8 @@ void release_profile_photo() {
 }
 
 void sync_profile_photo() {
-    if (s_layout != HOME_LAYOUT_PROFILE || !s_profile_photo) return;
+    if ((s_layout != HOME_LAYOUT_PROFILE && s_layout != HOME_LAYOUT_CINEMA) ||
+        !s_profile_photo) return;
     const uint32_t version = home_photo_version();
     if (version == s_profile_photo_version) return;
     s_profile_photo_version = version;
@@ -1427,11 +1430,47 @@ void create_profile_ui() {
     create_footer("上天气 · 下详情 · 确定应用");
 }
 
+void create_cinema_ui() {
+    s_screen = lv_obj_create(nullptr);
+    lv_obj_set_style_pad_all(s_screen, 0, 0);
+    lv_obj_clear_flag(s_screen, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_color(s_screen, lv_color_hex(UI_PHOTO_SCRIM), 0);
+    lv_obj_set_style_border_width(s_screen, 0, 0);
+
+    s_profile_photo = lv_image_create(s_screen);
+    lv_obj_set_pos(s_profile_photo, 0, 0);
+    lv_obj_set_size(s_profile_photo, 240, 320);
+    lv_image_set_inner_align(s_profile_photo, LV_IMAGE_ALIGN_COVER);
+    lv_image_set_antialias(s_profile_photo, true);
+    lv_obj_add_flag(s_profile_photo, LV_OBJ_FLAG_HIDDEN);
+
+    s_profile_photo_placeholder = make_label(s_screen, &buddy_font_16,
+                                             UI_PHOTO_TEXT, LV_TEXT_ALIGN_CENTER);
+    lv_obj_set_pos(s_profile_photo_placeholder, 20, 118);
+    lv_obj_set_size(s_profile_photo_placeholder, 200, 64);
+    lv_label_set_long_mode(s_profile_photo_placeholder, LV_LABEL_LONG_MODE_WRAP);
+    lv_label_set_text(s_profile_photo_placeholder,
+                      "还没有照片\n长按下键，在手机设置中选择");
+
+    lv_obj_t *scrim = px_block(s_screen, 0, 276, 240, 44, UI_PHOTO_SCRIM);
+    lv_obj_set_style_bg_opa(scrim, LV_OPA_70, 0);
+    s_lbl_footer = make_label(s_screen, &buddy_font_16, UI_PHOTO_TEXT,
+                              LV_TEXT_ALIGN_CENTER);
+    lv_obj_set_width(s_lbl_footer, kContentW);
+    lv_obj_align(s_lbl_footer, LV_ALIGN_BOTTOM_MID, 0, -10);
+    lv_label_set_long_mode(s_lbl_footer, LV_LABEL_LONG_MODE_DOTS);
+    lv_label_set_text(s_lbl_footer, "确定应用　长按下设置");
+
+    s_profile_photo_version = UINT32_MAX;
+    sync_profile_photo();
+}
+
 void create_ui() {
     s_layout = settings_get_home_layout();
     if (s_layout == HOME_LAYOUT_MINIMAL) create_minimal_ui();
     else if (s_layout == HOME_LAYOUT_WEATHER) create_weather_ui();
     else if (s_layout == HOME_LAYOUT_PROFILE) create_profile_ui();
+    else if (s_layout == HOME_LAYOUT_CINEMA) create_cinema_ui();
     else create_almanac_ui();
 }
 
@@ -1687,6 +1726,12 @@ void home_on_key(uint8_t btn, app_btn_event_t event, uint16_t mv) {
     // 手机设置与首次开机共用同一个热点入口。
     if (btn == BSP_BTN_DOWN && event == BTN_EVT_LONG) {
         app_registry_switch_to(APP_ID_WIFI);
+        return;
+    }
+
+    if (s_layout == HOME_LAYOUT_CINEMA) {
+        if (btn == BSP_BTN_OK && event == BTN_EVT_CLICK)
+            app_registry_switch_to(APP_ID_LAUNCHER);
         return;
     }
 

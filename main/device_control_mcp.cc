@@ -22,7 +22,7 @@ R"({"name":"self.radio.play","description":"Play live internet radio for a Chine
 };
 struct App {const char *key; passport_app_id_t id;};
 constexpr App apps[] = {
-    {"music",APP_ID_NETEASE},{"radio",APP_ID_RADIO},{"reminders",APP_ID_REMINDERS},
+    {"music",APP_ID_NETEASE},{"baidu",APP_ID_BAIDU},{"radio",APP_ID_RADIO},{"reminders",APP_ID_REMINDERS},
     {"lists",APP_ID_LISTS},{"bazi",APP_ID_BAZI},{"liuyao",APP_ID_LIUYAO},{"calendar",APP_ID_CALENDAR},{"game",APP_ID_XINGHAI},{"settings",APP_ID_SETTINGS},{"home",APP_ID_HOME},
     {"launcher",APP_ID_LAUNCHER},{"xiaozhi",APP_ID_XIAOZHI}
 };

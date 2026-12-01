@@ -27,7 +27,7 @@ int esp_http_client_get_url(Http*,char*,size_t);
 int esp_http_client_read(Http*,char*,size_t);
 bool esp_http_client_is_complete_data_received(Http*);
 ''',
-    'simple_dec/esp_audio_simple_dec.h': '#pragma once\nenum esp_audio_simple_dec_type_t {ESP_AUDIO_SIMPLE_DEC_TYPE_MP3,ESP_AUDIO_SIMPLE_DEC_TYPE_AAC,ESP_AUDIO_SIMPLE_DEC_TYPE_TS};\n',
+    'simple_dec/esp_audio_simple_dec.h': '#pragma once\nenum esp_audio_simple_dec_type_t {ESP_AUDIO_SIMPLE_DEC_TYPE_MP3,ESP_AUDIO_SIMPLE_DEC_TYPE_AAC,ESP_AUDIO_SIMPLE_DEC_TYPE_TS,ESP_AUDIO_SIMPLE_DEC_TYPE_M4A,ESP_AUDIO_SIMPLE_DEC_TYPE_WAV};\n',
     'esp_crt_bundle.h': '#pragma once\ninline int esp_crt_bundle_attach(void*) {return 0;}\n',
     'esp_log.h': '#pragma once\n#include <cstdio>\n#define ESP_LOGW(tag,...) do {(void)tag; printf(__VA_ARGS__); puts("");} while(0)\n#define ESP_LOGI ESP_LOGW\n',
     'esp_timer.h': '#pragma once\n#include <cstdint>\nint64_t esp_timer_get_time();\n',
@@ -71,6 +71,10 @@ int main(){
  {RadioSource s(stop,nullptr);assert(s.open("http://r/mp3")&&s.type()==ESP_AUDIO_SIMPLE_DEC_TYPE_MP3);assert(drain(s)==responses["http://r/mp3"][0].body&&s.complete());}
  reset();responses["http://r/wrong.mp3"]={{adts('a'),"audio/aacp"}};
  {RadioSource s(stop,nullptr);assert(s.open("http://r/wrong.mp3")&&s.type()==ESP_AUDIO_SIMPLE_DEC_TYPE_AAC);assert(drain(s)==adts('a'));}
+ reset();std::string m4a(1000,'m');m4a.replace(4,4,"ftyp");responses["http://r/audio.bin"]={{m4a,"application/octet-stream"}};
+ {RadioSource s(stop,nullptr);assert(s.open("http://r/audio.bin")&&s.type()==ESP_AUDIO_SIMPLE_DEC_TYPE_M4A);assert(drain(s)==m4a);}
+ reset();std::string wav(1000,'w');wav.replace(0,4,"RIFF");wav.replace(8,4,"WAVE");responses["http://r/audio.wav"]={{wav,"audio/wav"}};
+ {RadioSource s(stop,nullptr);assert(s.open("http://r/audio.wav")&&s.type()==ESP_AUDIO_SIMPLE_DEC_TYPE_WAV);assert(drain(s)==wav);}
  reset();
  responses["http://r/start.m3u8"]={{"","", "https://cdn.test/live/master.m3u8",302}};
  responses["https://cdn.test/live/master.m3u8"]={{"#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=64000,CODECS=\"mp4a.40.2\"\nmedia.m3u8\n"}};

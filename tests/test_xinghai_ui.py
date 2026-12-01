@@ -13,8 +13,8 @@ launcher = (root / "main/launcher/launcher.cc").read_text(encoding="utf8")
 network = (root / "main/launcher/network_launcher.cc").read_text(encoding="utf8")
 
 assert "&g_xinghai_app" in registry
-assert "constexpr size_t kMaxTiles = 11;" in launcher
-assert "constexpr int kEntryCount = 13;" in network
+assert "constexpr size_t kMaxTiles = 12;" in launcher
+assert "constexpr int kEntryCount = 14;" in network
 assert "APP_ID_XINGHAI" in network
 
 assert "lv_timer_create(tick, kTimerIdleMs, nullptr)" in app

@@ -156,7 +156,9 @@ bool RadioSource::open(const char *url, uint32_t offset) {
         prefix_size_ += n;
     }
     if (prefix_size_ < 4) return false;
-    if (prefix_size_ >= 377 && prefix_[0] == 0x47 && prefix_[188] == 0x47 && prefix_[376] == 0x47) type_ = ESP_AUDIO_SIMPLE_DEC_TYPE_TS;
+    if (prefix_size_ >= 8 && !std::memcmp(prefix_ + 4, "ftyp", 4)) type_ = ESP_AUDIO_SIMPLE_DEC_TYPE_M4A;
+    else if (prefix_size_ >= 12 && !std::memcmp(prefix_, "RIFF", 4) && !std::memcmp(prefix_ + 8, "WAVE", 4)) type_ = ESP_AUDIO_SIMPLE_DEC_TYPE_WAV;
+    else if (prefix_size_ >= 377 && prefix_[0] == 0x47 && prefix_[188] == 0x47 && prefix_[376] == 0x47) type_ = ESP_AUDIO_SIMPLE_DEC_TYPE_TS;
     else if ((prefix_[0] == 0xff && (prefix_[1] & 0xf6) == 0xf0) || strcasestr(mime_, "aac")) type_ = ESP_AUDIO_SIMPLE_DEC_TYPE_AAC;
     else if (prefix_[0] == 0xff || std::memcmp(prefix_, "ID3", 3) == 0) {
         // Packed AAC can begin with ID3. HLS defaults to AAC in that case;

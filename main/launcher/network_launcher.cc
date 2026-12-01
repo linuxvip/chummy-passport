@@ -21,7 +21,7 @@ constexpr int kColumns = 3;
 constexpr int kRows = 3;
 constexpr int kMaxTiles = kColumns * kRows;
 constexpr int kPageSize = kMaxTiles;
-constexpr int kEntryCount = 13;
+constexpr int kEntryCount = 14;
 constexpr int kPageCount = (kEntryCount + kPageSize - 1) / kPageSize;
 constexpr int kTileW = 64;
 constexpr int kTileH = 78;
@@ -37,6 +37,7 @@ constexpr int kPageDotY = 288;
 constexpr passport_app_id_t kEntries[kEntryCount] = {
     APP_ID_XIAOZHI,
     APP_ID_NETEASE,
+    APP_ID_BAIDU,
     APP_ID_RADIO,
     APP_ID_REMINDERS,
     APP_ID_LISTS,
@@ -79,6 +80,7 @@ Palette palette_for(passport_app_id_t id) {
     switch (id) {
         case APP_ID_XIAOZHI: return {0x22666F, 0x124950, 0xEFFFFF, 0x38E8E1};
         case APP_ID_NETEASE: return {0x8C3449, 0x612031, 0xFFF3F5, 0xFF7887};
+        case APP_ID_BAIDU: return {0x225A8C, 0x153B5E, 0xF3F8FF, 0x5BA7FF};
         case APP_ID_RADIO: return {0x806019, 0x563A0B, 0xFFF8E7, 0xFFC45A};
         case APP_ID_REMINDERS: return {0x77601B, 0x4E3C0D, 0xFFF9D8, 0xF3D86B};
         case APP_ID_LISTS: return {0x2D714A, 0x19442C, 0xF1FFF6, 0x73DF97};
@@ -283,6 +285,13 @@ void draw_symbol(Pen &p, passport_app_id_t id, const Palette &palette) {
             p.circle(14, 32, 4, ink);
             p.circle(27, 29, 4, ink);
             p.circle(33, 10, 2, accent);
+            break;
+        case APP_ID_BAIDU:
+            p.circle(15, 23, 6, ink);
+            p.circle(23, 18, 9, ink);
+            p.circle(31, 23, 6, ink);
+            p.box(9, 23, 28, 8, ink, 4);
+            p.tri(19, 19, 19, 31, 29, 25, accent);
             break;
         case APP_ID_RADIO:
             p.line(15, 16, 10, 7, 2, accent);

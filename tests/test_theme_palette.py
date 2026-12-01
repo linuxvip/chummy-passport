@@ -41,7 +41,7 @@ def palette(theme: str) -> list[str]:
     )
     assert match, f"missing {theme} palette"
     colors = re.findall(r"0x([0-9A-Fa-f]{6})", match.group(1))
-    assert len(colors) == 13, f"{theme}: expected 13 color roles, got {len(colors)}"
+    assert len(colors) == 15, f"{theme}: expected 15 color roles, got {len(colors)}"
     return colors
 
 
@@ -62,6 +62,10 @@ for theme in ("UI_THEME_PAPER", "UI_THEME_NIGHT"):
     assert contrast(bg, dim) >= 4.5
     assert contrast(bg, accent) >= 4.5
     assert contrast(accent, on_accent) >= 4.5
+
+for theme in names:
+    *_, photo_scrim, photo_text = palette(theme)
+    assert contrast(photo_scrim, photo_text) >= 7.0
 
 assert "s_ui_theme == UI_THEME_PAPER" in pixel
 assert "s_ui_theme == UI_THEME_NIGHT" in pixel

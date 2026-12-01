@@ -157,6 +157,11 @@ const context = vm.createContext({
         internet: state === 'connected' ? 'online' : 'offline',
       };
     }
+    if (url.startsWith('/api/baidu')) {
+      result = { configured: false, authorized: false, appkey_hint: '' };
+      if (options.method === 'DELETE') result = { ok: true };
+      if (options.method === 'POST') result = { ok: true };
+    }
     if (url.startsWith('/api/network-status')) {
       result = {
         connected: state === 'connected',
@@ -391,6 +396,23 @@ const posts = () => requests.filter(request => request.options.method === 'POST'
     key_sound: false,
   });
   assert.match(get('settingsStatus').textContent, /已保存/);
+
+  get('baiduAppkey').value = 'personal-app-key';
+  get('baiduSecret').value = 'personal-secret';
+  await get('saveBaidu').onclick();
+  const baiduSave = posts().find(entry => entry.url.startsWith('/api/baidu'));
+  assert.ok(baiduSave, 'Baidu credentials use the authenticated phone endpoint');
+  assert.match(baiduSave.url, /[?&]t=314159(?:&|$)/);
+  assert.deepEqual(JSON.parse(baiduSave.options.body), {
+    appkey: 'personal-app-key',
+    secret: 'personal-secret',
+  });
+  assert.equal(get('baiduAppkey').value, '');
+  assert.equal(get('baiduSecret').value, '');
+  await get('clearBaidu').onclick();
+  assert.ok(requests.some(entry =>
+    entry.url.startsWith('/api/baidu') && entry.options.method === 'DELETE'),
+  'clearing Baidu credentials uses the authenticated DELETE endpoint');
 
   await context.forgetNetwork('Absent Wi-Fi');
   const forget = posts().find(entry => entry.url.startsWith('/api/forget-network')).options;

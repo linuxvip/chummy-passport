@@ -163,7 +163,7 @@ input::placeholder,textarea::placeholder{color:#89958d}
 </div></details>
 <details class="settings-group"><summary><span class="summary-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 7h14M5 17h14M8 4v6M16 14v6"/></svg></span><span class="summary-copy"><strong>外观与首页</strong><span>主题、页面样式和小智形象</span></span><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg></summary><div class="group-body">
 <div class="settings-field"><label for="settingTheme"><span>外观主题</span></label><div class="select-wrap"><select id="settingTheme" class="select"><option value="0">经典绿</option><option value="1">旅行仪器</option><option value="2">像素白</option><option value="3">霓虹黑</option><option value="4">宣纸朱砂</option><option value="5">青金守夜</option></select><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg></div></div>
-<div class="settings-field"><label for="settingHomeLayout"><span>首页样式</span></label><div class="select-wrap"><select id="settingHomeLayout" class="select"><option value="0">命海拾遗</option><option value="1">极简四柱</option><option value="2">天气生活</option><option value="3">人物志</option></select><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg></div></div>
+<div class="settings-field"><label for="settingHomeLayout"><span>首页样式</span></label><div class="select-wrap"><select id="settingHomeLayout" class="select"><option value="0">命海拾遗</option><option value="1">极简四柱</option><option value="2">天气生活</option><option value="3">人物志</option><option value="4">全屏影像</option></select><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg></div></div>
 <div class="settings-field"><label for="settingLauncherStyle"><span>应用页样式</span></label><div class="select-wrap"><select id="settingLauncherStyle" class="select"><option value="0">单页轮播</option><option value="1">应用网格</option><option value="2">彩色九宫格</option></select><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg></div></div>
 <div class="settings-field"><label for="settingXiaozhiAvatar"><span>小智形象</span></label><div class="select-wrap"><select id="settingXiaozhiAvatar" class="select"><option value="0">Nana</option><option value="1">Mira</option><option value="2">Stella</option></select><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg></div></div>
 </div></details>
@@ -172,6 +172,14 @@ input::placeholder,textarea::placeholder{color:#89958d}
 <button class="inline-action" id="refreshNetwork" type="button">刷新网络状态</button>
 <div id="savedNetworkStatus" class="status" role="status" aria-live="polite"></div>
 <div id="savedNetworkList" class="saved-list" aria-label="已保存的网络"></div>
+</div></details>
+<details class="settings-group"><summary><span class="summary-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6.5 17.5h10a4 4 0 0 0 .4-8 6 6 0 0 0-11.4 1.6 3.3 3.3 0 0 0 1 6.4Z"/><path d="m10 13 2 2 3-3"/></svg></span><span class="summary-copy"><strong>百度网盘音乐</strong><span>使用自己的 AppKey 和 SecretKey</span></span><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg></summary><div class="group-body">
+<div class="device-summary"><strong id="baiduState">正在读取网盘配置…</strong><span id="baiduDetail">应用凭据只保存在本机，不会上传服务器。</span></div>
+<div class="settings-field"><label for="baiduAppkey"><span>AppKey</span></label><input id="baiduAppkey" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="95" placeholder="粘贴百度开放平台 AppKey"></div>
+<div class="settings-field"><label for="baiduSecret"><span>SecretKey</span></label><div class="password"><input id="baiduSecret" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" maxlength="95" placeholder="粘贴 SecretKey"><button id="showBaiduSecret" type="button" aria-label="显示 SecretKey">显示</button></div></div>
+<div class="pair"><button id="saveBaidu" class="secondary" type="button">保存百度凭据</button><button id="clearBaidu" class="secondary" type="button">清除百度配置</button></div>
+<p id="baiduStatus" class="status" role="status" aria-live="polite"></p>
+<p class="helper">保存后返回设备，打开“网盘音乐”扫码授权你自己的百度网盘账号。</p>
 </div></details>
 <details class="settings-group"><summary><span class="summary-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span><span class="summary-copy"><strong>时间与历法</strong><span>手机时间、时区和子时规则</span></span><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg></summary><div class="group-body">
 <div class="device-summary"><strong>配网时自动同步</strong><span>保存 Wi-Fi 时会把手机当前时间和时区发送给设备。</span></div>
@@ -227,11 +235,12 @@ $('locate').onclick=locatePhone;window.addEventListener('message',receiveLocatio
 // Keep the unconfigured HTTPS handoff out of the offline device flow.
 const canLocate=Boolean((window.isSecureContext&&navigator.geolocation)||locationHelper());$('locate').hidden=!canLocate;$('locationHelp').hidden=!canLocate;
 $('importLocation').onclick=()=>{const match=$('locationCode').value.trim().match(/^PPOS:([+-]?\d+(?:\.\d+)?),([+-]?\d+(?:\.\d+)?),(\d+(?:\.\d+)?)$/);if(!match){say('locationStatus','请完整粘贴定位页生成的结果，以 PPOS: 开头。',true);return}try{applyPhonePosition(Number(match[1]),Number(match[2]),Number(match[3]));cancelLocation()}catch(e){say('locationStatus',e.message,true)}};
-async function api(path,body){
+async function api(path,body,method){
  const controller=new AbortController();
  const timer=setTimeout(()=>controller.abort(),12000);
  const options={cache:'no-store',signal:controller.signal};
- if(body!==undefined){options.method='POST';options.body=JSON.stringify(body);options.headers={'Content-Type':'application/json'}}
+ if(body!==undefined){options.method=method||'POST';options.body=JSON.stringify(body);options.headers={'Content-Type':'application/json'}}
+ else if(method)options.method=method;
  let r,j={};
  try{
   r=await fetch(path+(path.includes('?')?'&':'?')+'t='+encodeURIComponent(window.__T||''),options);
@@ -242,7 +251,8 @@ async function api(path,body){
    unauthorized:'设置页面已失效，请刷新后重试。',saved_not_found:'附近暂未发现可用的已保存网络。请选择指定网络重试，或只修改个人资料。',
    network_required:'请先连接 Wi-Fi，再完成设置。',busy:'正在处理连接，请稍等。',credentials:'请检查网络名称与密码长度。',
    invalid_settings:'有一项设置超出设备支持范围，请刷新后重试。',settings_save:'设备未能保存设置，请检查连接后重试。',
-   network_active:'当前 Wi-Fi 正在使用，不能删除。请先连接其他网络。',invalid_network:'网络名称无效，请刷新后重试。',not_found:'这个网络已经不在设备中。'
+   network_active:'当前 Wi-Fi 正在使用，不能删除。请先连接其他网络。',invalid_network:'网络名称无效，请刷新后重试。',not_found:'这个网络已经不在设备中。',
+   invalid_baidu_credentials:'AppKey 或 SecretKey 格式不正确，请重新核对。',baidu_save:'设备未能保存百度凭据，请重试。'
   };
   const error=new Error(errors[j.error]||'设备未能保存，请重试。');
   error.code=j.error||'rejected';error.deviceCode=j.code||'';error.path=path;throw error;
@@ -329,6 +339,47 @@ async function loadDeviceSettings(quiet=false){
   if(!quiet)say('settingsLoadStatus',e.message,true);
  }
 }
+function applyBaiduStatus(values){
+ if(values?.configured){
+  $('baiduState').textContent=values.authorized?'网盘已配置并授权':'网盘凭据已保存';
+  $('baiduDetail').textContent='AppKey：'+(values.appkey_hint||'已保存')+(values.authorized?' · 已授权百度账号':' · 等待设备扫码授权');
+ }else{
+  $('baiduState').textContent='尚未配置百度网盘';
+  $('baiduDetail').textContent='应用凭据只保存在本机，不会上传服务器。';
+ }
+ $('baiduAppkey').value='';
+ $('baiduSecret').value='';
+}
+async function loadBaiduStatus(quiet=false){
+ try{
+  const values=await api('/api/baidu');
+  applyBaiduStatus(values);
+  if(!quiet)say('baiduStatus','已读取设备中的网盘配置状态。');
+ }catch(e){if(!quiet)say('baiduStatus',e.message,true)}
+}
+async function saveBaiduCredentials(){
+ const appkey=$('baiduAppkey').value.trim(),secret=$('baiduSecret').value.trim();
+ if(!appkey||!secret){say('baiduStatus','请完整填写 AppKey 和 SecretKey。',true);return}
+ $('saveBaidu').disabled=true;$('clearBaidu').disabled=true;say('baiduStatus','正在保存到设备…');
+ try{
+  await api('/api/baidu',{appkey,secret});
+  say('baiduStatus','百度凭据已保存。返回设备后打开“网盘音乐”扫码授权。');
+  await loadBaiduStatus(true);
+ }catch(e){say('baiduStatus',e.message,true)}
+ finally{$('saveBaidu').disabled=false;$('clearBaidu').disabled=false}
+}
+async function clearBaiduConfiguration(){
+ if(window.confirm&&!window.confirm('清除本机的百度应用凭据和账号授权？')){
+  say('baiduStatus','已取消。');return;
+ }
+ $('saveBaidu').disabled=true;$('clearBaidu').disabled=true;
+ try{
+  await api('/api/baidu',undefined,'DELETE');
+  say('baiduStatus','本机百度配置和授权已清除。');
+  await loadBaiduStatus(true);
+ }catch(e){say('baiduStatus',e.message,true)}
+ finally{$('saveBaidu').disabled=false;$('clearBaidu').disabled=false}
+}
 async function saveDeviceSettings(){
  if(localPreview){say('settingsStatus','本地预览不能保存设置。请连接设备热点后再试。',true);return}
  const values={
@@ -351,7 +402,7 @@ async function openMoreSettings(){
  $('moreSettings').hidden=false;$('appHeader').hidden=true;$('stepProgress').hidden=true;
  $('moreTitle').focus({preventScroll:true});window.scrollTo(0,0);
  if(localPreview){say('settingsLoadStatus','本地预览不能读取或保存设备设置。',true);return}
- await Promise.all([loadDeviceSettings(),loadNetworkStatus()]);
+ await Promise.all([loadDeviceSettings(),loadNetworkStatus(),loadBaiduStatus(true)]);
 }
 function photoContext(){const canvas=$('photoCanvas');return canvas.getContext?canvas.getContext('2d',{willReadFrequently:true}):null}
 function clearPhotoCanvas(){const ctx=photoContext();if(ctx)ctx.clearRect(0,0,PHOTO_W,PHOTO_H)}
@@ -559,6 +610,8 @@ $('appBrand').onclick=event=>{event.preventDefault();step(1)};
 $('helpLink').onclick=event=>{event.preventDefault();if(page!==1)step(1);$('helpDetails').open=true;if($('helpDetails').scrollIntoView)$('helpDetails').scrollIntoView({block:'center'})};
 $('settingVolume').oninput=()=>{$('volumeValue').textContent=$('settingVolume').value+'%'};
 $('saveSettings').onclick=saveDeviceSettings;$('refreshNetwork').onclick=()=>loadNetworkStatus();
+$('saveBaidu').onclick=saveBaiduCredentials;$('clearBaidu').onclick=clearBaiduConfiguration;
+$('showBaiduSecret').onclick=()=>{const visible=$('baiduSecret').type==='password';$('baiduSecret').type=visible?'text':'password';$('showBaiduSecret').textContent=visible?'隐藏':'显示';$('showBaiduSecret').setAttribute('aria-label',visible?'隐藏 SecretKey':'显示 SecretKey')};
 function completeSave(profile,summary='个人资料已保存'){$('doneName').textContent=profile.name||'AI 护照';$('doneSummary').textContent=summary;step(3)}
 async function save(){
  if(localPreview){say('saveStatus','这是本地页面预览，不能保存。请让手机连接设备热点，再打开 http://192.168.4.1。',true);return}

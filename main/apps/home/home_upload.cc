@@ -2,6 +2,7 @@
 
 #include "apps/home/home_profile.h"
 #include "apps/home/home_photo.h"
+#include "apps/baidu/baidu_config.h"
 #include "launcher/settings.h"
 #include "ui/ui_palette.h"
 #include "esp_http_server.h"
@@ -13,6 +14,7 @@
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
+#include <cctype>
 #include <cerrno>
 #include <climits>
 #include <atomic>
@@ -517,6 +519,62 @@ static esp_err_t handler_settings_post(httpd_req_t *req) {
     return send_json(req, 200, "{\"ok\":true}");
 }
 
+static esp_err_t handler_baidu_get(httpd_req_t *req) {
+    if (!token_ok(req)) return send_json(req, 401, "{\"error\":\"unauthorized\"}");
+    const baidu::ConfigStatus status = baidu::status();
+    auto *root = cJSON_CreateObject();
+    cJSON_AddBoolToObject(root, "configured", status.configured);
+    cJSON_AddBoolToObject(root, "authorized", status.authorized);
+    cJSON_AddStringToObject(root, "appkey_hint", status.appkey_hint);
+    return reply_object(req, root);
+}
+
+static esp_err_t handler_baidu_post(httpd_req_t *req) {
+    if (!token_ok(req)) return send_json(req, 401, "{\"error\":\"unauthorized\"}");
+    char body[512];
+    const size_t length = static_cast<size_t>(req->content_len);
+    if (!length || length >= sizeof(body)) return send_json(req, 400, "{\"error\":\"size\"}");
+    int received = 0;
+    while (received < static_cast<int>(length)) {
+        const int count = httpd_req_recv(req, body + received, length - received);
+        if (count <= 0) return send_json(req, 400, "{\"error\":\"recv\"}");
+        received += count;
+    }
+    body[received] = '\0';
+    cJSON *root = cJSON_Parse(body);
+    if (!root) return send_json(req, 400, "{\"error\":\"json\"}");
+    const cJSON *appkey = cJSON_GetObjectItemCaseSensitive(root, "appkey");
+    const cJSON *secret = cJSON_GetObjectItemCaseSensitive(root, "secret");
+    if (!cJSON_IsString(appkey) || !cJSON_IsString(secret)) {
+        cJSON_Delete(root);
+        return send_json(req, 400, "{\"error\":\"invalid_baidu_credentials\"}");
+    }
+    std::string key = appkey->valuestring;
+    std::string token = secret->valuestring;
+    cJSON_Delete(root);
+    memset(body, 0, sizeof(body));
+    const auto trim = [](std::string &value) {
+        const auto first = std::find_if_not(value.begin(), value.end(),
+            [](unsigned char c) { return std::isspace(c); });
+        const auto last = std::find_if_not(value.rbegin(), value.rend(),
+            [](unsigned char c) { return std::isspace(c); }).base();
+        value = first < last ? std::string(first, last) : std::string();
+    };
+    trim(key);
+    trim(token);
+    if (!baidu::credentials_valid(key, token))
+        return send_json(req, 400, "{\"error\":\"invalid_baidu_credentials\"}");
+    if (!baidu::save_credentials(key, token))
+        return send_json(req, 500, "{\"error\":\"baidu_save\"}");
+    return send_json(req, 200, "{\"ok\":true}");
+}
+
+static esp_err_t handler_baidu_delete(httpd_req_t *req) {
+    if (!token_ok(req)) return send_json(req, 401, "{\"error\":\"unauthorized\"}");
+    baidu::clear_all();
+    return send_json(req, 200, "{\"ok\":true}");
+}
+
 static esp_err_t handler_finish(httpd_req_t *req) {
     if (!token_ok(req)) return send_json(req, 401, "{\"error\":\"unauthorized\"}");
     const auto state = s_network_state.load();
@@ -541,7 +599,7 @@ esp_err_t home_upload_start(void) {
 
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.stack_size = 6144;
-    config.max_uri_handlers = 17;
+    config.max_uri_handlers = 20;
     // 10 lwIP sockets total: leave room for DNS, SNTP, control/listen sockets,
     // and a new accept before LRU eviction. Phone OS probes also use HTTP.
     config.max_open_sockets = 3;
@@ -571,6 +629,9 @@ esp_err_t home_upload_start(void) {
     const httpd_uri_t forget_uri = {"/api/forget-network", HTTP_POST, handler_forget_network, NULL};
     const httpd_uri_t settings_get_uri = {"/api/settings", HTTP_GET, handler_settings_get, NULL};
     const httpd_uri_t settings_post_uri = {"/api/settings", HTTP_POST, handler_settings_post, NULL};
+    const httpd_uri_t baidu_get_uri = {"/api/baidu", HTTP_GET, handler_baidu_get, NULL};
+    const httpd_uri_t baidu_post_uri = {"/api/baidu", HTTP_POST, handler_baidu_post, NULL};
+    const httpd_uri_t baidu_delete_uri = {"/api/baidu", HTTP_DELETE, handler_baidu_delete, NULL};
     const httpd_uri_t finish_uri = {"/api/finish", HTTP_POST, handler_finish, NULL};
     const httpd_uri_t captive_uri = {"/*", HTTP_GET, handler_captive, NULL};
     // 2026-09-13 修复(B8):注册返回值必须检查。原来四个 handler 全丢返回值,
@@ -586,6 +647,9 @@ esp_err_t home_upload_start(void) {
         {&forget_uri, "POST /api/forget-network"},
         {&settings_get_uri, "GET /api/settings"},
         {&settings_post_uri, "POST /api/settings"},
+        {&baidu_get_uri, "GET /api/baidu"},
+        {&baidu_post_uri, "POST /api/baidu"},
+        {&baidu_delete_uri, "DELETE /api/baidu"},
         {&finish_uri, "POST /api/finish"},
         {&captive_uri, "captive portal"},
     };

@@ -54,9 +54,11 @@ CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_FULL=y
 CONFIG_MBEDTLS_DYNAMIC_BUFFER=y
 CONFIG_MBEDTLS_SSL_KEEP_PEER_CERTIFICATE=n
 CONFIG_MBEDTLS_ASYMMETRIC_CONTENT_LEN=y
-# Xiaozhi WebSocket control/audio frames fit within 8 KiB. Dynamic buffers keep
-# TLS memory scoped to active connections.
-CONFIG_MBEDTLS_SSL_IN_CONTENT_LEN=8192
+# Xiaozhi WebSocket control/audio frames fit within 8 KiB. Baidu CDN does not
+# negotiate smaller than 16 KiB records, so keep the shared TLS receive limit
+# at the larger requirement. Dynamic buffers keep memory scoped to active
+# connections.
+CONFIG_MBEDTLS_SSL_IN_CONTENT_LEN=16384
 CONFIG_MBEDTLS_SSL_OUT_CONTENT_LEN=2048
 CONFIG_ESP_WIFI_DYNAMIC_RX_MGMT_BUFFER=y
 

@@ -24,6 +24,7 @@ typedef enum {
     APP_ID_CALENDAR,
     APP_ID_REMOTE,
     APP_ID_XINGHAI,
+    APP_ID_BAIDU,
     APP_ID_COUNT
 } passport_app_id_t;
 

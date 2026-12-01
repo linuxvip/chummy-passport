@@ -6,7 +6,7 @@
 // Foreground audio apps share this storage. Release it only after their worker
 // has stopped using its stack or buffers.
 namespace audio_workspace {
-enum class Owner { None, Radio, Xiaozhi, Music };
+enum class Owner { None, Radio, Xiaozhi, Music, Baidu };
 constexpr std::size_t kRealtimeBytes = 22 * 1024;
 // Same exclusive owner as the realtime stack/frame area. Xiaozhi's Opus
 // half-duplex encoder/decoder and Radio compressed FIFO never coexist. Codec

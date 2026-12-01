@@ -40,11 +40,18 @@ for element_id in (
     "settingLateZi",
     "saveSettings",
     "savedNetworkList",
+    "baiduAppkey",
+    "baiduSecret",
+    "saveBaidu",
+    "clearBaidu",
+    "baiduStatus",
 ):
     assert f'id="{element_id}"' in page
 
 assert "await api('/api/settings',values);" in page
 assert "await api('/api/forget-network',{ssid});" in page
+assert "await api('/api/baidu',{appkey,secret});" in page
+assert "await api('/api/baidu',undefined,'DELETE');" in page
 assert "function openMoreSettings()" in page
 
 print("Phone settings: validated snapshot persistence and page controls PASS")

@@ -310,6 +310,7 @@ static void system_monitor_task(void *arg) {
 static void handle_serial_command(int c) {
     if (c == 'R') { app_registry_switch_to(APP_ID_REMINDERS); return; }
     if (c == 'N') { app_registry_switch_to(APP_ID_NETEASE); return; }
+    if (c == 'Z') { app_registry_switch_to(APP_ID_BAIDU); return; }
     if (c == 'V') { app_registry_switch_to(APP_ID_LIUYAO); return; }
     if (c == 'M') { app_registry_switch_to(APP_ID_REMOTE); return; }
     if (c == 'G') { app_registry_switch_to(APP_ID_XINGHAI); return; }

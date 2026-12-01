@@ -16,7 +16,7 @@ assert "handler_profile_photo_post" in upload
 assert "handler_profile_photo_delete" in upload
 assert upload.count('"/api/profile-photo"') >= 3
 assert "if (!token_ok(req))" in upload
-assert "config.max_uri_handlers = 17;" in upload
+assert "config.max_uri_handlers = 20;" in upload
 assert "content_len" in upload and "HOME_PROFILE_PHOTO_BYTES" in upload
 assert "uint8_t chunk[512]" in upload
 for route in ("/api/settings", "/api/network-status", "/api/forget-network"):

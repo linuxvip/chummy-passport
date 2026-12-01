@@ -27,7 +27,7 @@ const passport_app_t g_radio_app=app(APP_ID_RADIO),g_xiaozhi_app=app(APP_ID_XIAO
  g_netease_app=app(APP_ID_NETEASE),g_reminders_app=app(APP_ID_REMINDERS),g_lists_app=app(APP_ID_LISTS),
  g_bazi_app=app(APP_ID_BAZI),g_liuyao_app=app(APP_ID_LIUYAO),
  g_calendar_app=app(APP_ID_CALENDAR),g_remote_app=app(APP_ID_REMOTE),
- g_xinghai_app=app(APP_ID_XINGHAI);
+ g_xinghai_app=app(APP_ID_XINGHAI),g_baidu_app=app(APP_ID_BAIDU);
 static bool mock_reminder_active=false;
 namespace reminders {
  bool alarm_active(){return mock_reminder_active;}
@@ -54,7 +54,7 @@ int main(){
   s_active_id.store(static_cast<passport_app_id_t>(id));
   s_screen_on.store(true);assert(!app_registry_background_idle());
   s_screen_on.store(false);
-  const bool streaming=id==APP_ID_RADIO||id==APP_ID_NETEASE||id==APP_ID_XIAOZHI;
+  const bool streaming=id==APP_ID_RADIO||id==APP_ID_NETEASE||id==APP_ID_BAIDU||id==APP_ID_XIAOZHI;
   assert(app_registry_background_idle()==!streaming);
  }
  s_active_id.store(APP_ID_LAUNCHER);s_screen_on.store(true);
